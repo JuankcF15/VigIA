@@ -1,0 +1,74 @@
+id,nombre,etapa_ocp,tipo_senal,datos_principales,fuente_o_evidencia,estado_inicial,nota
+R001,Planning documents not available,planning,low_transparency,planning.documents; PAA; documentos SECOP,OCDS/documentos SECOP/PAA,P1-documental,Verificar disponibilidad antes de tratar ausencia como riesgo
+R002,Manipulation of procurement thresholds,planning,bid_rigging,tender.value; buyer; fecha; modalidad; umbrales legales,SECOP II/PAA/normativa,P2,Requiere umbrales por entidad y año
+R003,The submission period is too short,tender,bid_rigging,tenderPeriod.startDate/endDate; modalidad,OCDS/SECOP/documentos,P2,Requiere periodo mínimo legal aplicable
+R004,Failure to adequately advertise the request for bids,tender,low_transparency,tenderPeriod; documentos; fecha publicación,OCDS/documentos SECOP,P1-documental,Comprobar fecha de publicación y accesibilidad
+R005,Key tender information and documents are not available,tender,low_transparency,documentos; fechas; tipo documental,OCDS/documentos SECOP,P1-documental,Requiere catálogo de documentos esperado
+R006,Unreasonable prequalification requirements,tender,bid_rigging,eligibilityCriteria; pliego; experiencia,Documentos SECOP/OCDS,P1-documental,Comparación normativa y con procesos similares
+R007,Unreasonable technical specifications,tender,bid_rigging,especificaciones; UNSPSC; valor; pliego,Documentos SECOP/OCDS,P1-documental,IA puede asistir extracción y similitud
+R008,Unreasonable participation fees,tender,bid_rigging,participationFees; tender.value,Documentos/OCDS,P2,Campo no observado consistentemente en SECOP
+R009,Buyer increases the cost of the bidding documents,tender,bid_rigging,participationFees; releases; dates,OCDS histórico/documentos,P2,Requiere releases versionados
+R010,Unjustified use of non competitive procedure,tender,bid_rigging,modalidad; justificación; causal,SECOP II/documentos/normativa,P1-documental,No inferir injustificación solo desde modalidad
+R011,Splitting purchases to avoid procurement thresholds,planning,bid_rigging,buyer; UNSPSC; valores; fechas; modalidad,SECOP II/PAA,P2,Análisis longitudinal por entidad y mercado
+R012,Direct awards in contravention to the provisions of the procurement plan,planning,bid_rigging,modalidad; PAA; procurementMethod,OCDS/PAA/documentos,P2,Requiere vincular ítem PAA con proceso
+R013,High use of non competitive methods,tender,low_competition,modalidad; buyer; periodo,SECOP II/Croma,P1,Proporción y comparación entre compradores
+R014,Short time between tender advertising and bid opening,tender,bid_rigging,advertising date; bidOpening.date,OCDS/documentos,P2,Fecha de apertura no siempre disponible
+R015,Long time between bid opening and bid evaluation,award,bid_rigging,bidOpening.date; awardPeriod.startDate,OCDS/documentos,P2,Cobertura limitada de fechas
+R016,Tender value is higher or lower than average for this item category,tender,bid_rigging,tender.value; UNSPSC; modalidad; periodo,SECOP II/OCDS,P1,Comparación robusta por mercado
+R017,Unreasonably low or high line item,tender,collusion_risk,line items; unit.value; UNSPSC,OCDS/documentos,P2,SECOP agregado no siempre tiene unit.value
+R018,Single bid received,tender,low_competition,numberOfTenderers; responses; modalidad,OCDS/Croma/SECOP II,P1,Aplicar solo a procedimientos competitivos
+R019,Low number of bidders for item category,tender,low_competition,numberOfTenderers; UNSPSC; buyer; modalidad,SECOP II/Croma,P1,Requiere línea base suficiente
+R020,Tender has a complaint,tender,bid_rigging,complaints; observaciones; documentos,OCDS/documentos SECOP,P1-documental,La extensión complaints no siempre está publicada
+R021,High use of discretionary evaluation criteria,tender,bid_rigging,awardCriteria; criterios; pliego,OCDS/documentos,P1-documental,Requiere analizar criterios no precio
+R022,Wide disparity in bid prices,tender,collusion_risk,bids.details.value,OCDS bids,P3,No hay ofertas individuales consistentes
+R023,Fixed-multiple bid prices,tender,collusion_risk,bids.details.value; tenderers,OCDS bids,P3,Requiere ofertas individuales longitudinales
+R024,Price close to winning bid,tender,collusion_risk,bids; award; suppliers,OCDS bids/awards,P3,Requiere segunda oferta válida
+R025,Excessive unsuccessful bids,award,collusion_risk,bids.status; suppliers,OCDS bids,P3,Requiere estado individual de ofertas
+R026,Prevalence of consortia,award,collusion_risk,awards.suppliers; is_group; UNSPSC; periodo,SECOP II/Croma/OCDS,P1,Interpretar con contexto sectorial
+R027,Missing bidders,tender,collusion_risk,tenderers; UNSPSC; fechas; mercado,OCDS/Croma,P2,Requiere análisis longitudinal de participantes
+R028,Identical bid prices,tender,collusion_risk,bids.details.value,OCDS bids,P3,No disponible estructuradamente
+R029,Bid prices deviate from Benford’s Law,tender,collusion_risk,bids.details.value,OCDS bids,P3,Requiere volumen y ofertas individuales
+R030,Late bid won,award,collusion_risk,bid date; award; supplier,OCDS bids/documentos,P2,Fechas individuales no garantizadas
+R031,Winning bid price very close or higher than estimated price,award,low_competition,tender.value; award.value; contract.value,OCDS/SECOP II/Croma,P1,Versión estructurada parcial si faltan ofertas
+R032,Bidders share same beneficial owner,tender,collusion_risk,bidders; beneficial owners,Registro societario/beneficiarios,P3,Fuente externa no integrada
+R033,Bidders share same major shareholder,tender,collusion_risk,bidders; accionistas,Registro societario/PJ/PDF,P3,Fuente externa y documental
+R034,Bids submitted in same order,tender,collusion_risk,bids; bidder order,OCDS bids,P3,No publicado consistentemente
+R035,All except winning bid disqualified,award,collusion_risk,bid status; award supplier,OCDS bids/documentos,P2,Requiere evaluación individual
+R036,Lowest bid disqualified,award,collusion_risk,bid values/status; award,OCDS bids/documentos,P2,Requiere valor y motivo de rechazo
+R037,Poorly supported disqualifications,award,collusion_risk,bid status; evaluación; motivos,Documentos SECOP,P1-documental,IA asistida con citas
+R038,Excessive disqualified bids,award,collusion_risk,bid statuses,OCDS bids/documentos,P2,Requiere estados individuales
+R039,Unanswered bidder questions,tender,low_transparency,questions; answers; observaciones,Documentos SECOP/OCDS extensions,P2,Buscar respuestas y observaciones
+R040,High share of buyers contracts,award,collusion_risk,buyer; supplier; valores; periodo,SECOP II,P2,Definir participación por mercado
+R041,Physical similarities in documents by different bidders,tender,collusion_risk,documentos de ofertas,Archivos SECOP/visión/OCR,P3,Alta complejidad documental y privacidad
+R042,Bidder has abnormal address or phone number,tender,collusion_risk,parties.address; contactPoint,OCDS/registro proveedores,P2,Requiere normalización geográfica y contacto
+R043,Bidder has same contact information as project official,tender,collusion_risk,contactos de bidder y entidad,OCDS/documentos,P3,Datos de contacto incompletos
+R044,Business similarities between bidders,tender,collusion_risk,proveedores; actividad; documentos,Registro proveedores/web/PDF,P3,Fuente externa y análisis de entidades
+R045,Bidder is not listed in business registries,tender,low_transparency,identificador proveedor; RUP,SECOP/RUES/RUP,P2,Requiere fuente externa
+R046,Bidder is debarred or on sanctions list,tender,low_transparency,proveedor; sanciones,SECOP sanciones/otras fuentes,P2,No es prueba de inhabilidad vigente sin validación
+R047,Supplier is not traceable on the web,tender,low_transparency,proveedor; identificadores,Web/RUES/PDF,P3,Indicador débil y dependiente de cobertura web
+R048,Heterogeneous supplier,tender,collusion_risk,proveedor; categorías; capacidad,SECOP/RUES/documentos,P3,Requiere definición local de heterogeneidad
+R049,Direct awards below threshold,award,bid_rigging,modalidad; valor; entidad; umbral,SECOP II/normativa,P1,Umbral depende de entidad/año/régimen
+R050,High market share,award,collusion_risk,supplier; mercado; valores; periodo,SECOP II,P2,Requiere definición de mercado
+R051,High market concentration,award,collusion_risk,suppliers; mercado; valores; periodo,SECOP II,P2,Calcular concentración por UNSPSC y entidad
+R052,Small initial purchase from supplier followed by much larger purchases,award,bid_rigging,provider; buyer; valores; fechas; UNSPSC,SECOP II/Croma,P1,Análisis longitudinal
+R053,Co-bidding pairs have same recurrent winner,tender,collusion_risk,bidder pairs; winners,OCDS bids/P3,P3,Requiere ofertas individuales
+R054,Direct award followed by change orders that exceed the competitive threshold,contract,bid_rigging,modalidad; valor inicial; modificaciones; umbral,SECOP II/Croma/normativa,P1,Usar modificaciones y valor acumulado
+R055,Multiple direct awards above or just below competitive threshold,award,bid_rigging,entidad; proveedor; valores; fechas; umbral,SECOP II/Croma/normativa,P1,Patrón agregado
+R056,Winning bid does not meet the award criteria,award,bid_rigging,criterios; evaluación; oferta ganadora,Documentos SECOP/OCDS,P1-documental,Requiere lectura comparada
+R057,Bid rotation,award,collusion_risk,bidders; winners; secuencia,OCDS bids/awards,P3,Requiere ofertas y series históricas
+R058,Heavily discounted bid,tender,collusion_risk,bid value; tender value,OCDS bids,P2,Requiere ofertas individuales
+R059,Large difference between the award value and final contract amount,contract,low_competition,award.value; contract.value; modificaciones,OCDS/SECOP II/Croma,P1,Definir valor final y adiciones
+R060,Long time between award date and contract signature date,contract,bid_rigging,award.date; contract.dateSigned,OCDS/SECOP II/Croma,P1,Validar fechas y zona horaria
+R061,Decision period extremely short,award,bid_rigging,bid opening; award date,OCDS/documentos,P2,Cobertura parcial
+R062,Decision period extremely long,award,bid_rigging,bid opening; award date,OCDS/documentos,P2,Cobertura parcial
+R063,Contract is not published,contract,low_transparency,award; contract; publicación SECOP,OCDS/SECOP II,P2,Definir ventana de publicación esperada
+R064,Contract has modifications,contract,low_transparency,modifications; contract,OCDS/SECOP II/Croma,P1,Señal descriptiva; no implica irregularidad
+R065,Contract amendments to reduce line items,contract,low_competition,contract.items; amendments,Documentos/SECOP modificaciones,P2,Requiere detalle de líneas
+R066,Contract amendments to increase line items,contract,low_competition,contract.items; amendments,Documentos/SECOP modificaciones,P2,Requiere detalle de líneas
+R067,Delivery failure,implementation,low_competition,milestones; execution; delivery,SECOP ejecución/documentos,P2,Definir cumplimiento y fecha contractual
+R068,Contract transactions exceed contract amount,implementation,fraud,transactions; contract.value,SECOP pagos/ejecución,P2,Requiere transacciones completas
+R069,Contract amendments to increase price,contract,fraud,amendments; valores; fechas,SECOP II/Croma,P1,Calcular valor inicial vs acumulado
+R070,Losing bidders are hired as subcontractors,implementation,collusion_risk,bidders; subcontracts; supplier,Documentos SECOP/PDF,P3,Subcontratación no estructurada
+R071,A contractor subcontracts all or most of the work received,implementation,collusion_risk,subcontracts; contract.items; execution,Documentos SECOP/PDF,P3,Requiere evidencia de subcontratos
+R072,High prevalence of subcontracts,implementation,collusion_risk,subcontracts; mercados; periodos,Documentos SECOP/PDF,P3,No hay cobertura estructurada suficiente
+R073,Discrepancies between work completed and contract specifications,implementation,fraud,contract.items; milestones; inspection; documents,SECOP ejecución/documentos,P2-documental,Requiere comparar obligación y evidencia de entrega
