@@ -1,0 +1,338 @@
+{
+  "uri": "https://vigia.example.org/ocds/packages/CO1.BDOS.530647/2026-12-15.json",
+  "version": "0.1.0",
+  "publishedDate": "2026-12-15T00:00:00Z",
+  "publisher": {
+    "name": "VigIA - paquete normalizado de investigación",
+    "uri": "https://vigia.example.org"
+  },
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "extensions": [],
+  "releases": [
+    {
+      "ocid": "ocds-k50g02-CO1.BDOS.530647",
+      "id": "CO1.BDOS.530647",
+      "date": "2018-09-07T23:13:02Z",
+      "tag": [
+        "award"
+      ],
+      "initiationType": "tender",
+      "language": "es",
+      "parties": [
+        {
+          "id": "CO-NIT-800215807",
+          "name": "INSTITUTO NACIONAL DE VIAS",
+          "identifier": {
+            "scheme": "CO-NIT",
+            "id": "800215807",
+            "legalName": "INSTITUTO NACIONAL DE VIAS"
+          },
+          "address": {
+            "streetAddress": "CARRERA 59 26-60 CAN",
+            "locality": "Bogotá",
+            "region": "Bogotá D.C.",
+            "countryName": "CO"
+          },
+          "roles": [
+            "procuringEntity",
+            "buyer",
+            "payer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-805014577",
+          "name": "ASESORIA Y CONSULTORIA LIMITADA",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "805014577"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-8001720332",
+          "name": "CODIPRO INGENIERÍA Y ARQUITECTURA LTDA.",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "8001720332"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-830011122",
+          "name": "COPEBA LTDA",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "830011122"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-63323375",
+          "name": "ELSA TORRES ARENALES",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "63323375"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-800224899",
+          "name": "FEYMA INGENIERIA SAS",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "800224899"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-9009156896",
+          "name": "INGENIERIA MASTER S.A.S.",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "9009156896"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-7301260",
+          "name": "JORGE ELÍAS RODRÍGUEZ VARGAS",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "7301260"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-7223883",
+          "name": "NORBERTO BAYONA ESPITIA",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "7223883"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-860531577",
+          "name": "PROJEKTA LIMITADA INGENIEROS CONSULTORES",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "860531577"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-79148160",
+          "name": "ROBERTO HERNANDO GUALDRON BULLA",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "79148160"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        },
+        {
+          "id": "CO-PROVIDER-800028455",
+          "name": "VELNEC S.A.",
+          "identifier": {
+            "scheme": "SECOP-PROVIDER",
+            "id": "800028455"
+          },
+          "roles": [
+            "tenderer"
+          ]
+        }
+      ],
+      "buyer": {
+        "id": "CO-NIT-800215807",
+        "name": "INSTITUTO NACIONAL DE VIAS"
+      },
+      "planning": {
+        "rationale": "INTERVENTORIA TÉCNICA, ADMINISTRATIVA, FINANCIERA Y AMBIENTAL PARA EL MEJORAMIENTO Y CARACTERIZACION DE LAS VIAS TERCIARIAS DE CHIVOR - DEPARTAMENTO DE BOYACÁ",
+        "budget": {
+          "id": "CO1.BDOS.530647",
+          "description": "ID Portafolio: CO1.BDOS.530647",
+          "amount": {
+            "amount": 251701850.0,
+            "currency": "COP"
+          }
+        }
+      },
+      "tender": {
+        "id": "CMA-DO-SRT-139-2018",
+        "title": "INTERVENTORIA TÉCNICA, ADMINISTRATIVA, FINANCIERA Y AMBIENTAL PARA EL MEJORAMIENTO Y CARACTERIZACION DE LAS VIAS TERCIARIAS DE CHIVOR - DEPARTAMENTO DE BOYACÁ",
+        "description": "INTERVENTORIA TÉCNICA, ADMINISTRATIVA, FINANCIERA Y AMBIENTAL PARA EL MEJORAMIENTO Y CARACTERIZACION DE LAS VIAS TERCIARIAS DE CHIVOR - DEPARTAMENTO DE BOYACÁ",
+        "status": "active",
+        "procuringEntity": {
+          "id": "CO-NIT-800215807",
+          "name": "INSTITUTO NACIONAL DE VIAS"
+        },
+        "items": [
+          {
+            "id": "1.81101500",
+            "description": "Ingeniería civil",
+            "classification": {
+              "scheme": "UNSPSC",
+              "id": "1.81101500",
+              "description": "Ingeniería civil",
+              "uri": "http://www.colombiacompra.gov.co/clasificador-de-bienes-y-servicios"
+            },
+            "additionalClassifications": [
+              {
+                "scheme": "UNSPSC",
+                "id": "1.8110000",
+                "description": "Servicios profesionales de ingeniería",
+                "uri": "http://www.colombiacompra.gov.co/clasificador-de-bienes-y-servicios"
+              }
+            ]
+          }
+        ],
+        "value": {
+          "amount": 251701850.0,
+          "currency": "COP"
+        },
+        "procurementMethod": "open",
+        "procurementMethodDetails": "Concurso de méritos abierto",
+        "mainProcurementCategory": "services",
+        "submissionMethodDetails": "electronicSubmission",
+        "tenderPeriod": {
+          "startDate": "2018-09-07T23:13:02Z",
+          "endDate": "2018-10-01T15:00:00Z"
+        },
+        "enquiryPeriod": {
+          "endDate": "2018-10-01T15:00:00Z"
+        },
+        "awardPeriod": {
+          "startDate": "2018-11-06T14:01:00Z"
+        },
+        "numberOfTenderers": 11,
+        "tenderers": [
+          {
+            "id": "CO-PROVIDER-805014577",
+            "name": "ASESORIA Y CONSULTORIA LIMITADA"
+          },
+          {
+            "id": "CO-PROVIDER-8001720332",
+            "name": "CODIPRO INGENIERÍA Y ARQUITECTURA LTDA."
+          },
+          {
+            "id": "CO-PROVIDER-830011122",
+            "name": "COPEBA LTDA"
+          },
+          {
+            "id": "CO-PROVIDER-63323375",
+            "name": "ELSA TORRES ARENALES"
+          },
+          {
+            "id": "CO-PROVIDER-800224899",
+            "name": "FEYMA INGENIERIA SAS"
+          },
+          {
+            "id": "CO-PROVIDER-9009156896",
+            "name": "INGENIERIA MASTER S.A.S."
+          },
+          {
+            "id": "CO-PROVIDER-7301260",
+            "name": "JORGE ELÍAS RODRÍGUEZ VARGAS"
+          },
+          {
+            "id": "CO-PROVIDER-7223883",
+            "name": "NORBERTO BAYONA ESPITIA"
+          },
+          {
+            "id": "CO-PROVIDER-860531577",
+            "name": "PROJEKTA LIMITADA INGENIEROS CONSULTORES"
+          },
+          {
+            "id": "CO-PROVIDER-79148160",
+            "name": "ROBERTO HERNANDO GUALDRON BULLA"
+          },
+          {
+            "id": "CO-PROVIDER-800028455",
+            "name": "VELNEC S.A."
+          }
+        ],
+        "documents": [
+          {
+            "id": "secop-process-CO1.NTC.527571",
+            "documentType": "tenderNotice",
+            "title": "Página pública del proceso en SECOP II",
+            "description": "Enlace de consulta del proceso; no es una copia local del archivo.",
+            "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.527571&isFromPublicArea=True&isModal=true&asPopupView=true",
+            "datePublished": "2018-09-07T23:13:02Z",
+            "format": "text/html",
+            "language": "es"
+          }
+        ]
+      },
+      "awards": [
+        {
+          "id": "CO1.PCCNTR.646415",
+          "description": "INTERVENTORIA TÉCNICA, ADMINISTRATIVA, FINANCIERA Y AMBIENTAL PARA EL MEJORAMIENTO Y CARACTERIZACION DE LAS VIAS TERCIARIAS DE CHIVOR - DEPARTAMENTO DE BOYACÁ",
+          "status": "pending",
+          "value": {
+            "amount": 251529229.0,
+            "currency": "COP"
+          },
+          "items": [
+            {
+              "id": "1.81101500",
+              "description": "Ingeniería civil",
+              "classification": {
+                "scheme": "UNSPSC",
+                "id": "1.81101500",
+                "description": "Ingeniería civil",
+                "uri": "http://www.colombiacompra.gov.co/clasificador-de-bienes-y-servicios"
+              }
+            }
+          ]
+        }
+      ],
+      "contracts": [
+        {
+          "id": "CO1.PCCNTR.646415",
+          "awardID": "CO1.PCCNTR.646415",
+          "description": "INTERVENTORIA TÉCNICA, ADMINISTRATIVA, FINANCIERA Y AMBIENTAL PARA EL MEJORAMIENTO Y CARACTERIZACION DE LAS VIAS TERCIARIAS DE CHIVOR - DEPARTAMENTO DE BOYACÁ",
+          "period": {
+            "startDate": "2018-11-27T05:00:00Z",
+            "endDate": "2019-04-28T04:59:00Z"
+          },
+          "value": {
+            "amount": 251529229.0,
+            "currency": "COP"
+          },
+          "items": [
+            {
+              "id": "1.81101500",
+              "description": "Ingeniería civil",
+              "classification": {
+                "scheme": "UNSPSC",
+                "id": "1.81101500",
+                "description": "Ingeniería civil",
+                "uri": "http://www.colombiacompra.gov.co/clasificador-de-bienes-y-servicios"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vigia.example.org/schemas/vigia-analysis-evidence-v0.1.schema.json",
+  "title": "VigIA analysis evidence v0.1",
+  "description": "Contrato sidecar para la recuperación, extracción y uso analítico de documentos relacionados con una release OCDS. No es una extensión OCDS.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "ocid",
+    "releaseId",
+    "documentId",
+    "source",
+    "retrieval",
+    "content",
+    "extraction",
+    "evidence"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "vigia-analysis-evidence-0.1"
+    },
+    "ocid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "releaseId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "documentId": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "planning",
+        "tender",
+        "award",
+        "contract",
+        "implementation",
+        "unknown"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceType",
+        "dataset"
+      ],
+      "properties": {
+        "sourceType": {
+          "type": "string",
+          "enum": [
+            "datos_abiertos",
+            "croma",
+            "ocds",
+            "secop_public",
+            "local_fixture",
+            "other"
+          ]
+        },
+        "dataset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recordId": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "query": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "retrieval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retrievedAt",
+        "outcome"
+      ],
+      "properties": {
+        "retrievedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "httpStatus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 100,
+          "maximum": 599
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "listed",
+            "downloaded",
+            "unavailable",
+            "unsupported",
+            "too_large",
+            "quality_issue"
+          ]
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "originalUrl",
+        "sha256",
+        "byteSize",
+        "mediaType"
+      ],
+      "properties": {
+        "originalUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "localObjectUri": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        },
+        "byteSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "mediaType": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fileExtension": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "extraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "method"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "scanned",
+            "extracted",
+            "unsupported",
+            "too_large",
+            "failed",
+            "not_attempted"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "native_text",
+            "ocr",
+            "none"
+          ]
+        },
+        "engine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engineVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pageCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "textHash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidenceFragment"
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "type": "string",
+          "enum": [
+            "extract",
+            "classify",
+            "retrieve",
+            "explain"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promptVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "generatedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "humanReviewStatus": {
+          "type": "string",
+          "enum": [
+            "not_reviewed",
+            "reviewed",
+            "rejected",
+            "corrected"
+          ]
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "evidenceFragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "quote",
+        "locator"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageStart"
+          ],
+          "properties": {
+            "pageStart": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pageEnd": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "charStart": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "charEnd": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "usedByIndicators": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^R[0-9]{3}$"
+          },
+          "uniqueItems": true
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": [
+            "unreviewed",
+            "reviewed",
+            "rejected"
+          ]
+        }
+      }
+    }
+  }
+}
