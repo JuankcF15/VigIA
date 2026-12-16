@@ -20,6 +20,8 @@ Este directorio contiene decisiones importantes que afectan el diseño, la metod
 | [ADR-005](ADR-005-cardinal-como-motor-especializado.md) | Cardinal como motor especializado detrás de un adaptador | Aceptada |
 | [ADR-006](ADR-006-adopcion-selectiva-de-extensiones-ocds.md) | Adopción selectiva de extensiones OCDS según cobertura y caso de uso | Aceptada con restricciones |
 | [ADR-007](ADR-007-formato-ocds-y-evidencia-documental.md) | Formato OCDS v0.1 y evidencia documental separada | Aceptada para prototipo |
+| [ADR-008](ADR-008-evaluacion-ocdskit.md) | Uso selectivo de OCDS Kit fuera del runtime Rust | Aceptada para prototipo |
+| [ADR-009](ADR-009-validacion-con-lib-cove-ocds.md) | Validación OCDS con lib-cove-ocds | Aceptada para CI; producción pendiente |
 
 ## Relación con arquitectura
 

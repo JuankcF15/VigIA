@@ -1,6 +1,9 @@
-[package]
-name = "Secop"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
+[workspace]
+resolver = "2"
+members = [
+    "crates/secop-domain",
+    "crates/secop-application",
+    "crates/secop-indicators",
+    "crates/secop-infrastructure",
+    "crates/secop-cli",
+]
