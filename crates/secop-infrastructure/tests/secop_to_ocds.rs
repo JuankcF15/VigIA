@@ -1,9 +1,14 @@
-use secop_infrastructure::secop_to_ocds::{AdapterError, adapt_process};
+use secop_application::adapt_process;
+use secop_domain::RawSecopProcess;
 use serde_json::json;
 
+fn process(value: serde_json::Value) -> RawSecopProcess {
+    serde_json::from_value(value).expect("test process should be valid")
+}
+
 #[test]
-fn maps_a_secop_process_to_an_ocds_release_package() {
-    let process = json!({
+fn maps_a_secop_process_to_an_ocds_release() {
+    let process = process(json!({
         "id_del_proceso": "CO1.REQ.530647",
         "id_del_portafolio": "CO1.BDOS.530647",
         "nombre_del_procedimiento": "INTERVENTORIA DE VIAS TERCIARIAS",
@@ -21,43 +26,38 @@ fn maps_a_secop_process_to_an_ocds_release_package() {
         "valor_total_adjudicacion": 251529229,
         "urlproceso": "https://community.secop.gov.co/proceso/530647",
         "proveedores_unicos_con_ofertas": 11
-    });
+    }));
 
-    let package = adapt_process(&process).expect("the process should be adaptable");
-    let release = &package["releases"][0];
+    let release = adapt_process(&process).expect("the process should be adaptable");
 
-    assert_eq!(package["version"], "1.1");
-    assert_eq!(release["ocid"], "ocds-k50g02-CO1.BDOS.530647");
-    assert_eq!(release["id"], "CO1.BDOS.530647");
-    assert_eq!(release["buyer"]["id"], "CO-NIT-800215807");
-    assert_eq!(release["tender"]["id"], "CO1.REQ.530647");
-    assert_eq!(release["tender"]["procurementMethod"], "open");
+    assert_eq!(release.ocid, "ocds-k50g02-CO1.BDOS.530647");
+    assert_eq!(release.id, "CO1.BDOS.530647");
+    assert_eq!(release.buyer.id, "CO-NIT-800215807");
+    assert_eq!(release.tender.id, "CO1.REQ.530647");
+    assert_eq!(release.tender.procurement_method.as_deref(), Some("open"));
     assert_eq!(
-        release["tender"]["procurementMethodRationale"],
-        "Servicios profesionales de ingeniería"
+        release.tender.procurement_method_rationale.as_deref(),
+        Some("Servicios profesionales de ingeniería")
     );
-    assert_eq!(release["tender"]["value"]["amount"], 251701850.0);
+    assert_eq!(release.tender.value.as_ref().unwrap().amount, 251701850.0);
     assert_eq!(
-        release["tender"]["tenderPeriod"]["endDate"],
+        release.tender.tender_period.as_ref().unwrap().end_date,
         "2018-10-01T15:00:00.000Z"
     );
+    assert_eq!(release.tender.documents[0].document_type, "tenderNotice");
+    assert_eq!(release.awards[0].id, "CO1.PCCNTR.646415");
     assert_eq!(
-        release["tender"]["documents"][0]["documentType"],
-        "tenderNotice"
+        release.awards[0].value.as_ref().unwrap().amount,
+        251529229.0
     );
-    assert_eq!(release["awards"][0]["id"], "CO1.PCCNTR.646415");
-    assert_eq!(release["awards"][0]["value"]["amount"], 251529229.0);
-    assert_eq!(release["contracts"], json!([]));
-    assert!(release["tender"].get("numberOfTenderers").is_none());
-    assert_eq!(
-        release["tender"]["items"][0]["classification"]["id"],
-        "81101500"
-    );
+    assert!(release.contracts.is_empty());
+    assert!(release.tender.number_of_tenderers.is_none());
+    assert_eq!(release.tender.items[0].classification.id, "81101500");
 }
 
 #[test]
 fn adapts_current_socrata_shapes_without_creating_false_awards() {
-    let process = json!({
+    let process = process(json!({
         "id_del_proceso": "CO1.REQ.10000000",
         "id_del_portafolio": "CO1.BDOS.9831050",
         "referencia_del_proceso": "RE 01 2026",
@@ -74,70 +74,82 @@ fn adapts_current_socrata_shapes_without_creating_false_awards() {
         "urlproceso": {
             "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.9851252"
         }
-    });
+    }));
 
-    let package = adapt_process(&process).expect("current Socrata row should be adaptable");
-    let release = &package["releases"][0];
+    let release = adapt_process(&process).expect("current Socrata row should be adaptable");
 
-    assert_eq!(release["date"], "2026-01-28T16:44:57.653Z");
-    assert_eq!(release["tender"]["id"], "RE 01 2026");
+    assert_eq!(release.date, "2026-01-28T16:44:57.653Z");
+    assert_eq!(release.tender.id, "RE 01 2026");
     assert_eq!(
-        release["tender"]["documents"][0]["url"],
+        release.tender.documents[0].url,
         "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.9851252"
     );
-    assert_eq!(release["awards"], json!([]));
-    assert_eq!(
-        release["parties"].as_array().expect("parties array").len(),
-        1
-    );
+    assert!(release.awards.is_empty());
+    assert_eq!(release.parties.len(), 1);
 }
 
 #[test]
 fn normalizes_date_only_values_without_inventing_a_non_midnight_time() {
-    let process = json!({
+    let process = process(json!({
         "id_del_proceso": "P-1",
         "entidad": "Entidad de prueba",
         "nit_entidad": "900123456",
         "nombre_del_procedimiento": "Compra de bienes",
         "fecha_de_publicacion_del": "2024-01-15"
-    });
+    }));
 
-    let package = adapt_process(&process).expect("date-only process should be adaptable");
+    let release = adapt_process(&process).expect("date-only process should be adaptable");
 
-    assert_eq!(package["releases"][0]["date"], "2024-01-15T00:00:00.000Z");
+    assert_eq!(release.date, "2024-01-15T00:00:00.000Z");
 }
 
 #[test]
 fn returns_a_specific_error_when_the_process_identifier_is_missing() {
-    let process = json!({
+    let process = process(json!({
         "entidad": "Entidad de prueba",
         "nit_entidad": "900123456",
         "nombre_del_procedimiento": "Compra de bienes",
         "fecha_de_publicacion_del": "2024-01-15"
-    });
+    }));
 
     assert_eq!(
         adapt_process(&process),
-        Err(AdapterError::MissingField("id_del_proceso".to_owned()))
+        Err(secop_application::AdapterError::MissingField(
+            "id_del_proceso".to_owned()
+        ))
     );
 }
 
 #[test]
 fn accepts_string_amounts_and_uses_the_process_id_when_portfolio_id_is_absent() {
-    let process = json!({
+    let process = process(json!({
         "id_del_proceso": "P-2",
         "entidad": "Entidad de prueba",
         "nit_entidad": "900123456",
         "nombre_del_procedimiento": "Compra de bienes",
         "precio_base": "1000000.50",
         "fecha_de_publicacion_del": "2024-01-15"
-    });
+    }));
 
-    let package = adapt_process(&process).expect("string amounts should be accepted");
+    let release = adapt_process(&process).expect("string amounts should be accepted");
 
-    assert_eq!(package["releases"][0]["ocid"], "ocds-k50g02-P-2");
-    assert_eq!(
-        package["releases"][0]["tender"]["value"]["amount"],
-        1000000.5
-    );
+    assert_eq!(release.ocid, "ocds-k50g02-P-2");
+    assert_eq!(release.tender.value.as_ref().unwrap().amount, 1000000.5);
+}
+
+#[test]
+fn serializes_an_ocds_release_without_a_package_wrapper() {
+    let process = process(json!({
+        "id_del_proceso": "P-3",
+        "entidad": "Entidad de prueba",
+        "nit_entidad": "900123456",
+        "nombre_del_procedimiento": "Compra de bienes",
+        "fecha_de_publicacion_del": "2024-01-15"
+    }));
+
+    let release = adapt_process(&process).expect("process should be adaptable");
+    let json = serde_json::to_value(&release).expect("release should be serializable");
+
+    assert!(json.get("releases").is_none());
+    assert_eq!(json["id"], "P-3");
 }

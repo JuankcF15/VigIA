@@ -947,9 +947,10 @@ name = "secop-application"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "secop-infrastructure",
+ "secop-domain",
  "serde",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]
@@ -965,6 +966,9 @@ dependencies = [
 [[package]]
 name = "secop-domain"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "secop-indicators"
@@ -977,6 +981,9 @@ dependencies = [
  "dotenvy",
  "mockito",
  "reqwest",
+ "secop-application",
+ "secop-domain",
+ "serde",
  "serde_json",
  "thiserror",
 ]

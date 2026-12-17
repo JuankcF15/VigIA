@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use reqwest::blocking::{Client, Request};
 use reqwest::header::HeaderValue;
+use secop_application::{ProcessSource, SourceError};
+use secop_domain::RawSecopProcess;
 use serde_json::Value;
 use thiserror::Error;
 
@@ -53,9 +55,9 @@ impl SocrataClient {
         &self,
         offset: u64,
         limit: u32,
-    ) -> Result<Vec<Value>, SocrataClientError> {
+    ) -> Result<Vec<RawSecopProcess>, SocrataClientError> {
         let request = self.build_processes_request(offset, limit)?;
-        self.send_rows(request)
+        self.send_process_rows(request)
     }
 
     pub fn fetch_contracts_page(
@@ -123,13 +125,29 @@ impl SocrataClient {
             .map_err(SocrataClientError::Request)
     }
 
+    fn send_process_rows(
+        &self,
+        request: Request,
+    ) -> Result<Vec<RawSecopProcess>, SocrataClientError> {
+        let body = self.send(request)?;
+        serde_json::from_slice(&body).map_err(SocrataClientError::Json)
+    }
+
     fn send_rows(&self, request: Request) -> Result<Vec<Value>, SocrataClientError> {
+        let body = self.send(request)?;
+        parse_rows(&body)
+    }
+
+    fn send(&self, request: Request) -> Result<Vec<u8>, SocrataClientError> {
         let response = self
             .http
             .execute(request)
             .map_err(SocrataClientError::Request)?;
         let status = response.status();
-        let body = response.bytes().map_err(SocrataClientError::Request)?;
+        let body = response
+            .bytes()
+            .map_err(SocrataClientError::Request)?
+            .to_vec();
 
         if body.len() > MAX_RESPONSE_BYTES {
             return Err(SocrataClientError::ResponseTooLarge);
@@ -140,7 +158,14 @@ impl SocrataClient {
             });
         }
 
-        parse_rows(&body)
+        Ok(body)
+    }
+}
+
+impl ProcessSource for SocrataClient {
+    fn fetch_page(&self, offset: u64, limit: u32) -> Result<Vec<RawSecopProcess>, SourceError> {
+        self.fetch_processes_page(offset, limit)
+            .map_err(|error| SourceError::new(error.to_string()))
     }
 }
 

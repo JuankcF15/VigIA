@@ -1,0 +1,96 @@
+{
+  "lockfileVersion": "ocds-vigia-extension-lock-0.1",
+  "ocdsSchemaVersion": "1.1.5",
+  "vigiaFormatVersion": "0.1.0",
+  "lockedAt": "2026-12-15T00:00:00Z",
+  "policy": {
+    "declareOnlyWhenUsed": true,
+    "officialMaintainerRequired": true,
+    "packageExampleDeclaredExtensions": [],
+    "note": "Estas extensiones están fijadas para el prototipo, pero solo deben aparecer en package.extensions cuando el paquete contenga campos de la extensión."
+  },
+  "extensions": [
+    {
+      "key": "bids",
+      "name": "Bid statistics and details",
+      "maintainer": "Open Contracting Partnership",
+      "version": "1.1.5",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_bid_extension/v1.1.5/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/bids/",
+      "activationCondition": "Existen ofertas individuales o estadísticas de ofertas con semántica compatible con la extensión.",
+      "initialIndicators": ["R018", "R019"]
+    },
+    {
+      "key": "lots",
+      "name": "Lots",
+      "maintainer": "Open Contracting Partnership",
+      "version": "1.1.5",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_lots_extension/v1.1.5/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/lots/",
+      "activationCondition": "El proceso publica lotes y es posible relacionarlos con ítems, ofertas, adjudicaciones o contratos.",
+      "initialIndicators": ["R016", "R019", "R031"]
+    },
+    {
+      "key": "enquiries",
+      "name": "Enquiries",
+      "maintainer": "Open Contracting Partnership",
+      "version": "1.1.5",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_enquiry_extension/v1.1.5/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/enquiries/master/",
+      "activationCondition": "Las preguntas y respuestas pueden vincularse al proceso y a su etapa.",
+      "initialIndicators": ["R020"]
+    },
+    {
+      "key": "location",
+      "name": "Location",
+      "maintainer": "Open Contracting Partnership",
+      "version": "1.1.5",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_location_extension/v1.1.5/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/location/",
+      "activationCondition": "La ubicación de entrega o ejecución está publicada con relación a un ítem, adjudicación o contrato.",
+      "initialIndicators": []
+    },
+    {
+      "key": "process_title",
+      "name": "Process level title and description",
+      "maintainer": "Open Contracting Partnership",
+      "version": "1.1.5",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_process_title_extension/v1.1.5/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/process_title/",
+      "activationCondition": "Se necesita publicar un título o descripción del proceso a nivel superior al tender.",
+      "initialIndicators": []
+    },
+    {
+      "key": "documentation_details",
+      "name": "Document Details",
+      "maintainer": "Open Contracting Partnership",
+      "version": "master@bfe6208e55b7bf03fb2f65db39a3d21dab3ce603",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_documentation_extension/bfe6208e55b7bf03fb2f65db39a3d21dab3ce603/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/documentation_details/master/",
+      "activationCondition": "La fuente publica páginas, detalles de acceso o autoría del documento.",
+      "initialIndicators": ["R001", "R004", "R005", "R006", "R007", "R020", "R037", "R056"]
+    }
+  ],
+  "pendingExtensions": [
+    {
+      "name": "Legal basis",
+      "reason": "Requiere confirmar el repositorio y versión oficial que se usarán, además de probar el mapeo jurídico colombiano."
+    },
+    {
+      "name": "Procurement method rationale classifications",
+      "reason": "Requiere definir el catálogo jurídico y su correspondencia con modalidades SECOP."
+    },
+    {
+      "name": "Selection Criteria",
+      "reason": "Requiere verificar cobertura estructurada o documental suficiente de criterios."
+    },
+    {
+      "name": "Unstructured changes",
+      "reason": "Requiere validar la fuente de modificaciones y su relación con contratos."
+    },
+    {
+      "name": "Contract Completion",
+      "reason": "Requiere confirmar cobertura de cierre y valor final de ejecución."
+    }
+  ]
+}

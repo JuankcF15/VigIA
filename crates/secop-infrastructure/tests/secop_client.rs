@@ -1,4 +1,5 @@
 use mockito::{Matcher, Server};
+use secop_domain::RawSecopProcess;
 use secop_infrastructure::secop_client::SocrataClient;
 use secop_infrastructure::socrata_config::SocrataConfig;
 
@@ -26,7 +27,8 @@ fn fetches_processes_with_pagination_and_app_token_header() {
         .fetch_processes_page(25, 10)
         .expect("mock response should be accepted");
 
-    assert_eq!(rows[0]["id_del_proceso"], "P-1");
+    assert_eq!(rows[0].id_del_proceso.as_deref(), Some("P-1"));
+    assert!(matches!(rows[0], RawSecopProcess { .. }));
     assert!(!format!("{client:?}").contains("test-token"));
     mock.assert();
 }

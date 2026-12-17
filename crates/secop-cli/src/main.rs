@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, bail};
-use secop_application::import_processes::{build_process_package, write_process_package};
+use secop_application::{import_process_page, write_process_package};
 use secop_cli::args::{parse_import_options, parse_limit};
+use secop_infrastructure::files::FilePackageWriter;
 use secop_infrastructure::secop_client::SocrataClient;
 use secop_infrastructure::socrata_config::SocrataConfig;
 
@@ -57,14 +58,22 @@ fn import_processes(arguments: impl Iterator<Item = String>) -> Result<()> {
     let config = SocrataConfig::from_env().context("failed to load Socrata configuration")?;
     let limit = options.limit.unwrap_or(config.page_size());
     let client = SocrataClient::new(config).context("failed to create Socrata client")?;
-    let rows = client
-        .fetch_processes_page(options.offset, limit)
-        .context("failed to fetch SECOP II processes")?;
-    let import = build_process_package(&rows).context("failed to build OCDS process package")?;
+    let import = import_process_page(&client, options.offset, limit)
+        .context("failed to build OCDS process package")?;
     let imported_rows = import.imported_rows;
     let rejected_rows = import.rejections.len();
-    let rejection_path = write_process_package(&import, &options.output)
+    let writer = FilePackageWriter::new();
+    write_process_package(&writer, &import, &options.output)
         .context("failed to persist OCDS process package")?;
+    let rejection_path = if import.rejections.is_empty() {
+        None
+    } else {
+        Some(
+            writer
+                .write_rejection_report(&import.rejections, &options.output)
+                .map_err(|error| anyhow::anyhow!(error))?,
+        )
+    };
 
     println!(
         "{}",

@@ -115,7 +115,7 @@ Las extensiones se declaran en `package.extensions` mediante la URL de su `exten
 | [Contract Completion](https://extensions.open-contracting.org/en/extensions/contract_completion/) | Valor final y fecha de cierre de implementación | Futura, depende de cobertura de ejecución |
 | [Statistics](https://github.com/open-contracting-extensions/ocds_statistics_extension) | Estadísticas publicadas del proceso | No activar aún: las métricas de SECOP observadas presentan duplicados/contradicciones |
 
-Las URLs exactas fijadas para una ejecución deben registrarse en un lockfile de extensiones. En el ejemplo v0.1 se usan extensiones solo si el contenido del paquete las necesita; no se declara una extensión por anticipación.
+Las URLs exactas fijadas para una ejecución están registradas en [`docs/schemas/ocds-vigia-extension-lock-v0.1.json`](../schemas/ocds-vigia-extension-lock-v0.1.json). En el ejemplo v0.1 se usan extensiones solo si el contenido del paquete las necesita; no se declara una extensión por anticipación.
 
 ## 6. Tratamiento documental
 
@@ -244,7 +244,7 @@ Antes de llamar estable a v0.1 se debe:
 4. comprobar que `awardID`, partes, documentos y contratos se pueden seguir por identificador;
 5. probar ausencias y contradicciones sin convertirlas en `not_flagged`;
 6. comprobar que el sidecar documental conserva hash, páginas y referencias al documento OCDS;
-7. registrar las versiones exactas de las extensiones en un lockfile.
+7. mantener actualizado el lockfile de extensiones y revisar sus hashes o commits antes de cada cambio de versión.
 
 ## Referencias
 

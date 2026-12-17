@@ -77,6 +77,7 @@ Se descarta porque una extensión solo debe declararse cuando se usan sus campos
 - `docs/architecture/ocds-vigia-v0.1.md`
 - `docs/examples/vigia-ocds-package-v0.1.json`
 - `docs/schemas/vigia-analysis-evidence-v0.1.schema.json`
+- `docs/schemas/ocds-vigia-extension-lock-v0.1.json`
 - `docs/examples/vigia-analysis-evidence-v0.1.json`
 
 ## Relación con otras decisiones
