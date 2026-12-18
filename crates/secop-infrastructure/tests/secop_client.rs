@@ -32,3 +32,132 @@ fn fetches_processes_with_pagination_and_app_token_header() {
     assert!(!format!("{client:?}").contains("test-token"));
     mock.assert();
 }
+
+#[test]
+fn fetches_typed_contract_rows_with_pagination() {
+    let mut server = Server::new();
+    let mock = server
+        .mock("GET", "/resource/jbjy-vk9h.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$limit".into(), "5".into()),
+            Matcher::UrlEncoded("$offset".into(), "10".into()),
+            Matcher::UrlEncoded("$order".into(), "id_contrato".into()),
+        ]))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(
+            r#"[{"id_contrato":"CO1.PCCNTR.1","proceso_de_compra":"CO1.REQ.1","valor_del_contrato":"1000.50"}]"#,
+        )
+        .create();
+    let config =
+        SocrataConfig::from_values(Some("test-token"), Some(&server.url()), None, None, None)
+            .expect("test config should be valid");
+    let client = SocrataClient::new(config).expect("test client should be created");
+
+    let rows = client
+        .fetch_contracts_page(10, 5)
+        .expect("mock response should be accepted");
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id_contrato.as_deref(), Some("CO1.PCCNTR.1"));
+    assert_eq!(rows[0].valor_del_contrato, Some(1000.5));
+    mock.assert();
+}
+
+#[test]
+fn fetches_related_rows_in_a_batch_and_deduplicates_documents() {
+    let mut server = Server::new();
+    let common_query = |field: &str| {
+        Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$limit".into(), "50000".into()),
+            Matcher::UrlEncoded("$order".into(), field.into()),
+        ])
+    };
+    let tenderer_mock = server
+        .mock("GET", "/resource/hgi6-6wh3.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            common_query("id_procedimiento"),
+            Matcher::UrlEncoded("$where".into(), "id_procedimiento in ('P-1', 'P-2')".into()),
+        ]))
+        .with_status(200)
+        .with_body(
+            r#"[{"id_procedimiento":"P-1","proveedor":"Proveedor","codigo_proveedor":"SUP-1"}]"#,
+        )
+        .create();
+    let amendment_mock = server
+        .mock("GET", "/resource/cb9c-h8sn.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            common_query("fecharegistro"),
+            Matcher::UrlEncoded("$where".into(), "id_contrato in ('C-1')".into()),
+        ]))
+        .with_status(200)
+        .with_body(r#"[{"identificador":"A-1","id_contrato":"C-1","tipo":"Suspensión"}]"#)
+        .create();
+    let modification_mock = server
+        .mock("GET", "/resource/u8cx-r425.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            common_query("fecha_version"),
+            Matcher::UrlEncoded("$where".into(), "id_contrato in ('C-1')".into()),
+        ]))
+        .with_status(200)
+        .with_body(r#"[{"identificador_modificacion":"A-1","id_contrato":"C-1","valor_modificacion":"25.5"}]"#)
+        .create();
+    let document_mock = server
+        .mock("GET", "/resource/docs-2024.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            common_query("id_documento"),
+            Matcher::UrlEncoded(
+                "$where".into(),
+                "proceso in ('P-1', 'P-2')".into(),
+            ),
+        ]))
+        .with_status(200)
+        .with_body(
+            r#"[{"id_documento":"D-1","proceso":"P-1","url_descarga_documento":"https://example.test/D-1"},{"id_documento":"D-1","proceso":"P-1","url_descarga_documento":"https://example.test/D-1"}]"#,
+        )
+        .create();
+
+    let config = SocrataConfig::from_values_with_related_datasets(
+        Some("test-token"),
+        Some(&server.url()),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        Some("docs-2024"),
+    )
+    .expect("test config should be valid");
+    let client = SocrataClient::new(config).expect("test client should be created");
+
+    let process_ids = vec!["P-1".to_owned(), "P-2".to_owned()];
+    let tenderers = client
+        .fetch_tenderers_for_processes(&process_ids)
+        .expect("tenderers should be fetched");
+    let amendments = client
+        .fetch_amendments_for_contracts(&["C-1".to_owned()])
+        .expect("amendments should be fetched");
+    let documents = client
+        .fetch_documents_for_processes(&process_ids)
+        .expect("documents should be fetched");
+
+    assert_eq!(tenderers.len(), 1);
+    assert_eq!(amendments.len(), 1);
+    assert!(
+        amendments
+            .iter()
+            .any(|amendment| amendment.valor_modificacion == Some(25.5))
+    );
+    assert_eq!(documents.len(), 1);
+    assert_eq!(documents[0].id_documento.as_deref(), Some("D-1"));
+    tenderer_mock.assert();
+    amendment_mock.assert();
+    modification_mock.assert();
+    document_mock.assert();
+}

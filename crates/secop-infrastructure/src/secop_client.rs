@@ -1,18 +1,28 @@
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use reqwest::blocking::{Client, Request};
 use reqwest::header::HeaderValue;
-use secop_application::{ProcessSource, SourceError};
-use secop_domain::RawSecopProcess;
-use serde_json::Value;
+use secop_application::{
+    AmendmentSource, ContractSource, DocumentSource, ProcessSource, SourceError, TendererSource,
+};
+use secop_domain::{
+    RawSecopAmendment, RawSecopContract, RawSecopDocument, RawSecopProcess, RawSecopTenderer,
+};
+use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use crate::socrata_config::SocrataConfig;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_RESPONSE_BYTES: usize = 20 * 1024 * 1024;
+const MAX_RELATED_IDS_PER_QUERY: usize = 100;
+const MAX_PAGE_SIZE: u32 = 50_000;
 const PROCESSES_ORDER: &str = "id_del_proceso";
 const CONTRACTS_ORDER: &str = "id_contrato";
+const TENDERERS_ORDER: &str = "id_procedimiento";
+const AMENDMENTS_ORDER: &str = "fecharegistro";
+const DOCUMENTS_ORDER: &str = "id_documento";
 
 #[derive(Debug, Error)]
 pub enum SocrataClientError {
@@ -30,8 +40,6 @@ pub enum SocrataClientError {
     ResponseTooLarge,
     #[error("failed to decode Socrata JSON response: {0}")]
     Json(#[source] serde_json::Error),
-    #[error("Socrata response is not an array of rows")]
-    UnexpectedPayload,
 }
 
 #[derive(Debug, Clone)]
@@ -56,56 +64,177 @@ impl SocrataClient {
         offset: u64,
         limit: u32,
     ) -> Result<Vec<RawSecopProcess>, SocrataClientError> {
-        let request = self.build_processes_request(offset, limit)?;
-        self.send_process_rows(request)
+        let request = self.build_page_request(
+            self.config.processes_dataset_id(),
+            PROCESSES_ORDER,
+            offset,
+            limit,
+        )?;
+        self.send_json(request)
     }
 
     pub fn fetch_contracts_page(
         &self,
         offset: u64,
         limit: u32,
-    ) -> Result<Vec<Value>, SocrataClientError> {
-        let request = self.build_contracts_request(offset, limit)?;
-        self.send_rows(request)
-    }
-
-    fn build_processes_request(
-        &self,
-        offset: u64,
-        limit: u32,
-    ) -> Result<Request, SocrataClientError> {
-        self.build_request(
-            self.config.processes_dataset_id(),
-            PROCESSES_ORDER,
-            offset,
-            limit,
-        )
-    }
-
-    fn build_contracts_request(
-        &self,
-        offset: u64,
-        limit: u32,
-    ) -> Result<Request, SocrataClientError> {
-        self.build_request(
+    ) -> Result<Vec<RawSecopContract>, SocrataClientError> {
+        let request = self.build_page_request(
             self.config.contracts_dataset_id(),
             CONTRACTS_ORDER,
             offset,
             limit,
+        )?;
+        self.send_json(request)
+    }
+
+    pub fn fetch_tenderers_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopTenderer>, SocrataClientError> {
+        self.fetch_related_rows(
+            self.config.tenderers_dataset_id(),
+            "id_procedimiento",
+            TENDERERS_ORDER,
+            process_ids,
         )
     }
 
-    fn build_request(
+    pub fn fetch_contracts_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopContract>, SocrataClientError> {
+        self.fetch_related_rows(
+            self.config.contracts_dataset_id(),
+            "proceso_de_compra",
+            CONTRACTS_ORDER,
+            process_ids,
+        )
+    }
+
+    pub fn fetch_amendments_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopAmendment>, SocrataClientError> {
+        let mut rows = Vec::new();
+        for (dataset_id, order) in [
+            (self.config.amendments_dataset_id(), AMENDMENTS_ORDER),
+            (self.config.modifications_dataset_id(), "fecha_version"),
+        ] {
+            rows.extend(self.fetch_related_rows(dataset_id, "id_contrato", order, contract_ids)?);
+        }
+
+        deduplicate_amendments(rows)
+    }
+
+    pub fn fetch_documents_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopDocument>, SocrataClientError> {
+        let mut rows = Vec::new();
+        for dataset_id in self.config.documents_dataset_ids() {
+            rows.extend(self.fetch_related_rows(
+                dataset_id,
+                "proceso",
+                DOCUMENTS_ORDER,
+                process_ids,
+            )?);
+        }
+
+        deduplicate_documents(rows)
+    }
+
+    pub fn fetch_documents_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopDocument>, SocrataClientError> {
+        let mut rows = Vec::new();
+        for dataset_id in self.config.documents_dataset_ids() {
+            rows.extend(self.fetch_related_rows(
+                dataset_id,
+                "n_mero_de_contrato",
+                DOCUMENTS_ORDER,
+                contract_ids,
+            )?);
+        }
+
+        deduplicate_documents(rows)
+    }
+
+    fn fetch_related_rows<T: DeserializeOwned>(
+        &self,
+        dataset_id: &str,
+        field: &str,
+        order: &str,
+        ids: &[String],
+    ) -> Result<Vec<T>, SocrataClientError> {
+        let ids = unique_non_empty(ids);
+        let mut rows = Vec::new();
+
+        for chunk in ids.chunks(MAX_RELATED_IDS_PER_QUERY) {
+            let where_clause = soql_in_clause(field, chunk);
+            let mut offset = 0_u64;
+
+            loop {
+                let request =
+                    self.build_related_request(dataset_id, order, &where_clause, offset)?;
+                let page = self.send_json::<Vec<T>>(request)?;
+                let page_len = page.len();
+                rows.extend(page);
+
+                if page_len < MAX_PAGE_SIZE as usize {
+                    break;
+                }
+                offset = offset.saturating_add(page_len as u64);
+            }
+        }
+
+        Ok(rows)
+    }
+
+    fn build_page_request(
         &self,
         dataset_id: &str,
         order: &str,
         offset: u64,
         limit: u32,
     ) -> Result<Request, SocrataClientError> {
-        if limit == 0 || limit > 50_000 {
+        if limit == 0 || limit > MAX_PAGE_SIZE {
             return Err(SocrataClientError::InvalidLimit { limit });
         }
 
+        self.build_request(
+            dataset_id,
+            &[
+                ("$limit".to_owned(), limit.to_string()),
+                ("$offset".to_owned(), offset.to_string()),
+                ("$order".to_owned(), order.to_owned()),
+            ],
+        )
+    }
+
+    fn build_related_request(
+        &self,
+        dataset_id: &str,
+        order: &str,
+        where_clause: &str,
+        offset: u64,
+    ) -> Result<Request, SocrataClientError> {
+        self.build_request(
+            dataset_id,
+            &[
+                ("$limit".to_owned(), MAX_PAGE_SIZE.to_string()),
+                ("$offset".to_owned(), offset.to_string()),
+                ("$order".to_owned(), order.to_owned()),
+                ("$where".to_owned(), where_clause.to_owned()),
+            ],
+        )
+    }
+
+    fn build_request(
+        &self,
+        dataset_id: &str,
+        query: &[(String, String)],
+    ) -> Result<Request, SocrataClientError> {
         let url = format!(
             "{}/resource/{dataset_id}.json",
             self.config.base_url().trim_end_matches('/')
@@ -116,26 +245,14 @@ impl SocrataClient {
         self.http
             .get(url)
             .header("X-App-Token", token)
-            .query(&[
-                ("$limit", limit.to_string()),
-                ("$offset", offset.to_string()),
-                ("$order", order.to_owned()),
-            ])
+            .query(query)
             .build()
             .map_err(SocrataClientError::Request)
     }
 
-    fn send_process_rows(
-        &self,
-        request: Request,
-    ) -> Result<Vec<RawSecopProcess>, SocrataClientError> {
+    fn send_json<T: DeserializeOwned>(&self, request: Request) -> Result<T, SocrataClientError> {
         let body = self.send(request)?;
         serde_json::from_slice(&body).map_err(SocrataClientError::Json)
-    }
-
-    fn send_rows(&self, request: Request) -> Result<Vec<Value>, SocrataClientError> {
-        let body = self.send(request)?;
-        parse_rows(&body)
     }
 
     fn send(&self, request: Request) -> Result<Vec<u8>, SocrataClientError> {
@@ -169,10 +286,176 @@ impl ProcessSource for SocrataClient {
     }
 }
 
-fn parse_rows(body: &[u8]) -> Result<Vec<Value>, SocrataClientError> {
-    let payload: Value = serde_json::from_slice(body).map_err(SocrataClientError::Json)?;
-    payload
-        .as_array()
-        .cloned()
-        .ok_or(SocrataClientError::UnexpectedPayload)
+impl ContractSource for SocrataClient {
+    fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopContract>, SourceError> {
+        self.fetch_contracts_for_processes(process_ids)
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+}
+
+impl TendererSource for SocrataClient {
+    fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopTenderer>, SourceError> {
+        self.fetch_tenderers_for_processes(process_ids)
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+}
+
+impl AmendmentSource for SocrataClient {
+    fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopAmendment>, SourceError> {
+        self.fetch_amendments_for_contracts(contract_ids)
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+}
+
+impl DocumentSource for SocrataClient {
+    fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopDocument>, SourceError> {
+        self.fetch_documents_for_processes(process_ids)
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+
+    fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopDocument>, SourceError> {
+        self.fetch_documents_for_contracts(contract_ids)
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+}
+
+fn unique_non_empty(values: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    values
+        .iter()
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+        .filter(|value| seen.insert((*value).to_owned()))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn soql_in_clause(field: &str, ids: &[String]) -> String {
+    let values = ids
+        .iter()
+        .map(|value| format!("'{}'", value.replace('\'', "''")))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("{field} in ({values})")
+}
+
+fn deduplicate_amendments(
+    rows: Vec<RawSecopAmendment>,
+) -> Result<Vec<RawSecopAmendment>, SocrataClientError> {
+    let mut merged = HashMap::new();
+    for row in rows {
+        let key = row
+            .identificador_modificacion
+            .clone()
+            .or_else(|| row.identificador.clone())
+            .unwrap_or_else(|| {
+                format!(
+                    "{}|{}|{}|{}",
+                    row.id_contrato.as_deref().unwrap_or_default(),
+                    row.tipo.as_deref().unwrap_or_default(),
+                    row.fecharegistro.as_deref().unwrap_or_default(),
+                    row.descripcion.as_deref().unwrap_or_default()
+                )
+            });
+        if let Some(existing) = merged.get_mut(&key) {
+            merge_amendment(existing, row);
+        } else {
+            merged.insert(key, row);
+        }
+    }
+    Ok(merged.into_values().collect())
+}
+
+fn merge_amendment(existing: &mut RawSecopAmendment, incoming: RawSecopAmendment) {
+    existing.identificador_modificacion = existing
+        .identificador_modificacion
+        .take()
+        .or(incoming.identificador_modificacion);
+    existing.id_contrato = existing.id_contrato.take().or(incoming.id_contrato);
+    existing.tipo = existing.tipo.take().or(incoming.tipo);
+    existing.descripcion = existing.descripcion.take().or(incoming.descripcion);
+    existing.fecharegistro = existing.fecharegistro.take().or(incoming.fecharegistro);
+    existing.fecha_de_carga = existing.fecha_de_carga.take().or(incoming.fecha_de_carga);
+    existing.valor_modificacion = existing.valor_modificacion.or(incoming.valor_modificacion);
+    existing.dias_extendidos = existing.dias_extendidos.or(incoming.dias_extendidos);
+    existing.fecha_inicio_contrato = existing
+        .fecha_inicio_contrato
+        .take()
+        .or(incoming.fecha_inicio_contrato);
+    existing.fecha_fin_contrato = existing
+        .fecha_fin_contrato
+        .take()
+        .or(incoming.fecha_fin_contrato);
+    existing.fecha_de_aprobacion = existing
+        .fecha_de_aprobacion
+        .take()
+        .or(incoming.fecha_de_aprobacion);
+    existing.fecha_version = existing.fecha_version.take().or(incoming.fecha_version);
+    existing.estado_modificacion = existing
+        .estado_modificacion
+        .take()
+        .or(incoming.estado_modificacion);
+}
+
+fn deduplicate_documents(
+    rows: Vec<RawSecopDocument>,
+) -> Result<Vec<RawSecopDocument>, SocrataClientError> {
+    let mut merged = HashMap::new();
+    for row in rows {
+        let key = row.id_documento.clone().unwrap_or_else(|| {
+            format!(
+                "{}|{}|{}|{}|{}",
+                row.proceso.as_deref().unwrap_or_default(),
+                row.n_mero_de_contrato.as_deref().unwrap_or_default(),
+                row.nombre_archivo.as_deref().unwrap_or_default(),
+                row.tamanno_archivo
+                    .map(|value| value.to_string())
+                    .unwrap_or_default(),
+                row.url_descarga_documento
+                    .as_ref()
+                    .map(|url| url.as_str())
+                    .unwrap_or_default()
+            )
+        });
+        if let Some(existing) = merged.get_mut(&key) {
+            merge_document(existing, row);
+        } else {
+            merged.insert(key, row);
+        }
+    }
+    Ok(merged.into_values().collect())
+}
+
+fn merge_document(existing: &mut RawSecopDocument, incoming: RawSecopDocument) {
+    existing.proceso = existing.proceso.take().or(incoming.proceso);
+    existing.n_mero_de_contrato = existing
+        .n_mero_de_contrato
+        .take()
+        .or(incoming.n_mero_de_contrato);
+    existing.nombre_archivo = existing.nombre_archivo.take().or(incoming.nombre_archivo);
+    existing.tamanno_archivo = existing.tamanno_archivo.or(incoming.tamanno_archivo);
+    existing.extensi_n = existing.extensi_n.take().or(incoming.extensi_n);
+    existing.descripci_n = existing.descripci_n.take().or(incoming.descripci_n);
+    existing.fecha_carga = existing.fecha_carga.take().or(incoming.fecha_carga);
+    existing.entidad = existing.entidad.take().or(incoming.entidad);
+    existing.nit_entidad = existing.nit_entidad.take().or(incoming.nit_entidad);
+    existing.url_descarga_documento = existing
+        .url_descarga_documento
+        .take()
+        .or(incoming.url_descarga_documento);
 }

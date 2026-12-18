@@ -1,5 +1,7 @@
 use anyhow::{Context, Result, bail};
-use secop_application::{import_process_page, write_process_package};
+use secop_application::{
+    import_process_page, import_process_page_with_relations, write_process_package,
+};
 use secop_cli::args::{parse_import_options, parse_limit};
 use secop_infrastructure::files::FilePackageWriter;
 use secop_infrastructure::secop_client::SocrataClient;
@@ -19,7 +21,8 @@ fn run() -> Result<()> {
     match command.as_str() {
         "fetch-processes" => fetch_processes(arguments),
         "fetch-contracts" => fetch_contracts(arguments),
-        "import-processes" => import_processes(arguments),
+        "import-processes" => import_processes(arguments, false),
+        "import-processes-enriched" => import_processes(arguments, true),
         _ => {
             print_usage();
             bail!("unknown or missing command")
@@ -53,13 +56,17 @@ fn fetch_contracts(arguments: impl Iterator<Item = String>) -> Result<()> {
     Ok(())
 }
 
-fn import_processes(arguments: impl Iterator<Item = String>) -> Result<()> {
+fn import_processes(arguments: impl Iterator<Item = String>, enriched: bool) -> Result<()> {
     let options = parse_import_options(arguments)?;
     let config = SocrataConfig::from_env().context("failed to load Socrata configuration")?;
     let limit = options.limit.unwrap_or(config.page_size());
     let client = SocrataClient::new(config).context("failed to create Socrata client")?;
-    let import = import_process_page(&client, options.offset, limit)
-        .context("failed to build OCDS process package")?;
+    let import = if enriched {
+        import_process_page_with_relations(&client, options.offset, limit)
+    } else {
+        import_process_page(&client, options.offset, limit)
+    }
+    .context("failed to build OCDS process package")?;
     let imported_rows = import.imported_rows;
     let rejected_rows = import.rejections.len();
     let writer = FilePackageWriter::new();
@@ -90,5 +97,6 @@ fn import_processes(arguments: impl Iterator<Item = String>) -> Result<()> {
 fn print_usage() {
     eprintln!("Usage: secop fetch-processes [--limit N]");
     eprintln!("       secop fetch-contracts [--limit N]");
-    eprintln!("       secop import-processes [--offset N] [--limit N] [--output PATH]");
+    eprintln!("       import-processes [--offset N] [--limit N] [--output PATH]");
+    eprintln!("       import-processes-enriched [--offset N] [--limit N] [--output PATH]");
 }

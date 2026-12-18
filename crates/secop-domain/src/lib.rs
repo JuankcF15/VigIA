@@ -1,9 +1,13 @@
 mod ocds;
-mod raw_secop;
+mod raw;
 
 pub use ocds::{
-    OcdsAmount, OcdsAward, OcdsBuyer, OcdsClassification, OcdsContract, OcdsDocument,
-    OcdsIdentifier, OcdsItem, OcdsPackage, OcdsParty, OcdsPlanning, OcdsProcurementPeriod,
-    OcdsPublisher, OcdsRelease, OcdsSupplier, OcdsTender, OcdsValue,
+    OcdsAmendment, OcdsAmount, OcdsAward, OcdsBuyer, OcdsClassification, OcdsContract,
+    OcdsContractPeriod, OcdsDocument, OcdsIdentifier, OcdsImplementation, OcdsItem, OcdsPackage,
+    OcdsParty, OcdsPlanning, OcdsProcurementPeriod, OcdsPublisher, OcdsRelease, OcdsSupplier,
+    OcdsTender, OcdsValue,
 };
-pub use raw_secop::{RawSecopProcess, RawSecopUrl};
+pub use raw::{
+    RawSecopAmendment, RawSecopContract, RawSecopDocument, RawSecopProcess, RawSecopTenderer,
+    RawSecopUrl,
+};

@@ -87,6 +87,8 @@ pub struct OcdsTender {
     pub main_procurement_category: Option<String>,
     #[serde(rename = "tenderPeriod", skip_serializing_if = "Option::is_none")]
     pub tender_period: Option<OcdsProcurementPeriod>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tenderers: Vec<OcdsSupplier>,
     #[serde(rename = "numberOfTenderers", skip_serializing_if = "Option::is_none")]
     pub number_of_tenderers: Option<u64>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -124,6 +126,8 @@ pub type OcdsAmount = OcdsValue;
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsPlanning {
     pub budget: OcdsValue,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<OcdsDocument>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -132,8 +136,12 @@ pub struct OcdsDocument {
     #[serde(rename = "documentType")]
     pub document_type: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     pub format: String,
     pub url: String,
+    #[serde(rename = "datePublished", skip_serializing_if = "Option::is_none")]
+    pub date_published: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -147,6 +155,8 @@ pub struct OcdsAward {
     pub date: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub suppliers: Vec<OcdsSupplier>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<OcdsDocument>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -154,5 +164,46 @@ pub struct OcdsSupplier {
     pub id: String,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Default)]
-pub struct OcdsContract {}
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsContract {
+    pub id: String,
+    #[serde(rename = "awardID", skip_serializing_if = "Option::is_none")]
+    pub award_id: Option<String>,
+    #[serde(rename = "dateSigned", skip_serializing_if = "Option::is_none")]
+    pub date_signed: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub period: Option<OcdsContractPeriod>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<OcdsValue>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub amendments: Vec<OcdsAmendment>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<OcdsDocument>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub implementation: Option<OcdsImplementation>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsImplementation {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<OcdsDocument>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsContractPeriod {
+    #[serde(rename = "startDate", skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<String>,
+    #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsAmendment {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(rename = "amendmentRationale", skip_serializing_if = "Option::is_none")]
+    pub rationale: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}

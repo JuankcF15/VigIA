@@ -140,12 +140,14 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
         .map(|date| normalize_date(&date, "fecha_de_recepcion_de"))
         .transpose()?
         .map(|end_date| OcdsProcurementPeriod { end_date }),
+        tenderers: Vec::new(),
         number_of_tenderers: input.number_of_tenderers.or(input.numero_de_oferentes),
         documents: build_documents(input, &release_id),
     };
 
     let planning = optional_amount(input).map(|amount| OcdsPlanning {
         budget: cop_value(amount),
+        documents: Vec::new(),
     });
 
     Ok(OcdsRelease {
@@ -210,6 +212,7 @@ fn build_award(
         suppliers: provider_id
             .map(|id| vec![OcdsSupplier { id: id.to_owned() }])
             .unwrap_or_default(),
+        documents: Vec::new(),
     }])
 }
 
@@ -246,8 +249,10 @@ fn build_documents(input: &RawSecopProcess, release_id: &str) -> Vec<OcdsDocumen
         id: format!("secop-process-{release_id}"),
         document_type: "tenderNotice".to_owned(),
         title: "URLProceso".to_owned(),
+        description: None,
         format: "text/html".to_owned(),
         url,
+        date_published: None,
     })
     .into_iter()
     .collect()

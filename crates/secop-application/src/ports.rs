@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use secop_domain::{OcdsPackage, RawSecopProcess};
+use secop_domain::{
+    OcdsPackage, RawSecopAmendment, RawSecopContract, RawSecopDocument, RawSecopProcess,
+    RawSecopTenderer,
+};
 use thiserror::Error;
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -33,6 +36,39 @@ impl StorageError {
 
 pub trait ProcessSource {
     fn fetch_page(&self, offset: u64, limit: u32) -> Result<Vec<RawSecopProcess>, SourceError>;
+}
+
+pub trait ContractSource {
+    fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopContract>, SourceError>;
+}
+
+pub trait TendererSource {
+    fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopTenderer>, SourceError>;
+}
+
+pub trait AmendmentSource {
+    fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopAmendment>, SourceError>;
+}
+
+pub trait DocumentSource {
+    fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopDocument>, SourceError>;
+
+    fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopDocument>, SourceError>;
 }
 
 pub trait PackageWriter {
