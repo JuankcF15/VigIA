@@ -34,6 +34,8 @@ pub struct OcdsRelease {
     pub planning: Option<OcdsPlanning>,
     pub awards: Vec<OcdsAward>,
     pub contracts: Vec<OcdsContract>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bids: Option<OcdsBids>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -124,8 +126,38 @@ pub struct OcdsValue {
 pub type OcdsAmount = OcdsValue;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsBids {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<OcdsBid>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub statistics: Vec<OcdsBidStatistic>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsBid {
+    pub id: String,
+    #[serde(rename = "submissionType", skip_serializing_if = "Option::is_none")]
+    pub submission_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tenderers: Vec<OcdsSupplier>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<OcdsValue>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsBidStatistic {
+    pub id: String,
+    pub measure: String,
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsPlanning {
     pub budget: OcdsValue,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rationale: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<OcdsDocument>,
 }
@@ -167,8 +199,8 @@ pub struct OcdsSupplier {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsContract {
     pub id: String,
-    #[serde(rename = "awardID", skip_serializing_if = "Option::is_none")]
-    pub award_id: Option<String>,
+    #[serde(rename = "awardID")]
+    pub award_id: String,
     #[serde(rename = "dateSigned", skip_serializing_if = "Option::is_none")]
     pub date_signed: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -186,7 +218,19 @@ pub struct OcdsContract {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsImplementation {
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub milestones: Vec<OcdsMilestone>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<OcdsDocument>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsMilestone {
+    pub id: String,
+    pub title: String,
+    #[serde(rename = "dueDate", skip_serializing_if = "Option::is_none")]
+    pub due_date: Option<String>,
+    #[serde(rename = "dateMet", skip_serializing_if = "Option::is_none")]
+    pub date_met: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

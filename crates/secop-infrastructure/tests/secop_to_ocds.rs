@@ -31,8 +31,9 @@ fn maps_a_secop_process_to_an_ocds_release() {
     let release = adapt_process(&process).expect("the process should be adaptable");
 
     assert_eq!(release.ocid, "ocds-k50g02-CO1.BDOS.530647");
-    assert_eq!(release.id, "CO1.BDOS.530647");
+    assert_eq!(release.id, "secop-CO1.REQ.530647-snapshot");
     assert_eq!(release.buyer.id, "CO-NIT-800215807");
+    assert_eq!(release.tag, vec!["tender", "award"]);
     assert_eq!(release.tender.id, "CO1.REQ.530647");
     assert_eq!(release.tender.procurement_method.as_deref(), Some("open"));
     assert_eq!(
@@ -44,6 +45,10 @@ fn maps_a_secop_process_to_an_ocds_release() {
         release.tender.tender_period.as_ref().unwrap().end_date,
         "2018-10-01T15:00:00.000Z"
     );
+    assert_eq!(
+        release.tender.documents[0].id,
+        "secop-process-CO1.REQ.530647"
+    );
     assert_eq!(release.tender.documents[0].document_type, "tenderNotice");
     assert_eq!(release.awards[0].id, "CO1.PCCNTR.646415");
     assert_eq!(
@@ -53,6 +58,26 @@ fn maps_a_secop_process_to_an_ocds_release() {
     assert!(release.contracts.is_empty());
     assert!(release.tender.number_of_tenderers.is_none());
     assert_eq!(release.tender.items[0].classification.id, "81101500");
+}
+
+#[test]
+fn snapshot_release_ids_use_the_process_id_even_when_portfolio_ids_repeat() {
+    let make_process = |process_id: &str| {
+        process(json!({
+            "id_del_proceso": process_id,
+            "id_del_portafolio": "PORTFOLIO-1",
+            "entidad": "Entidad",
+            "nit_entidad": "900123456",
+            "nombre_del_procedimiento": "Compra",
+            "fecha_de_publicacion_del": "2026-01-01"
+        }))
+    };
+
+    let first = adapt_process(&make_process("PROCESS-1")).expect("first process should adapt");
+    let second = adapt_process(&make_process("PROCESS-2")).expect("second process should adapt");
+
+    assert_ne!(first.id, second.id);
+    assert_eq!(first.ocid, second.ocid);
 }
 
 #[test]
@@ -85,6 +110,7 @@ fn adapts_current_socrata_shapes_without_creating_false_awards() {
         "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.9851252"
     );
     assert!(release.awards.is_empty());
+    assert_eq!(release.tag, vec!["tender"]);
     assert_eq!(release.parties.len(), 1);
 }
 
@@ -151,5 +177,5 @@ fn serializes_an_ocds_release_without_a_package_wrapper() {
     let json = serde_json::to_value(&release).expect("release should be serializable");
 
     assert!(json.get("releases").is_none());
-    assert_eq!(json["id"], "P-3");
+    assert_eq!(json["id"], "secop-P-3-snapshot");
 }

@@ -38,7 +38,7 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
 
     let portfolio_id =
         optional_text(&[input.id_del_portafolio.clone(), input.id_portafolio.clone()]);
-    let release_id = portfolio_id.clone().unwrap_or_else(|| process_id.clone());
+    let release_id = snapshot_release_id(&process_id);
     let ocid = format!(
         "ocds-k50g02-{}",
         portfolio_id.as_deref().unwrap_or(&process_id)
@@ -142,11 +142,12 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
         .map(|end_date| OcdsProcurementPeriod { end_date }),
         tenderers: Vec::new(),
         number_of_tenderers: input.number_of_tenderers.or(input.numero_de_oferentes),
-        documents: build_documents(input, &release_id),
+        documents: build_documents(input, &process_id),
     };
 
     let planning = optional_amount(input).map(|amount| OcdsPlanning {
         budget: cop_value(amount),
+        rationale: None,
         documents: Vec::new(),
     });
 
@@ -154,14 +155,10 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
         ocid,
         id: release_id,
         date: published_date,
-        tag: if input_has_any(&[
+        tag: release_tags(input_has_any(&[
             input.id_adjudicacion.clone(),
             input.id_de_adjudicacion.clone(),
-        ]) {
-            vec!["award".to_owned()]
-        } else {
-            vec!["tender".to_owned()]
-        },
+        ])),
         initiation_type: "tender".to_owned(),
         language: "es".to_owned(),
         parties,
@@ -173,6 +170,7 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
         planning,
         awards: build_award(input, provider_id.as_deref())?,
         contracts: Vec::new(),
+        bids: None,
     })
 }
 
@@ -238,7 +236,7 @@ fn build_item(input: &RawSecopProcess) -> Vec<OcdsItem> {
     }]
 }
 
-fn build_documents(input: &RawSecopProcess, release_id: &str) -> Vec<OcdsDocument> {
+fn build_documents(input: &RawSecopProcess, process_id: &str) -> Vec<OcdsDocument> {
     let url = input
         .urlproceso
         .as_ref()
@@ -246,7 +244,7 @@ fn build_documents(input: &RawSecopProcess, release_id: &str) -> Vec<OcdsDocumen
         .or_else(|| input.url_proceso.clone());
 
     url.map(|url| OcdsDocument {
-        id: format!("secop-process-{release_id}"),
+        id: format!("secop-process-{process_id}"),
         document_type: "tenderNotice".to_owned(),
         title: "URLProceso".to_owned(),
         description: None,
@@ -256,6 +254,10 @@ fn build_documents(input: &RawSecopProcess, release_id: &str) -> Vec<OcdsDocumen
     })
     .into_iter()
     .collect()
+}
+
+fn snapshot_release_id(process_id: &str) -> String {
+    format!("secop-{process_id}-snapshot")
 }
 
 fn cop_value(amount: f64) -> OcdsValue {
@@ -350,4 +352,12 @@ fn is_date_only(value: &str) -> bool {
 
 fn input_has_any(values: &[Option<String>]) -> bool {
     optional_text(values).is_some()
+}
+
+fn release_tags(has_award: bool) -> Vec<String> {
+    let mut tags = vec!["tender".to_owned()];
+    if has_award {
+        tags.push("award".to_owned());
+    }
+    tags
 }

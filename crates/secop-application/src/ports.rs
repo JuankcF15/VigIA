@@ -1,8 +1,10 @@
 use std::path::Path;
 
+use async_trait::async_trait;
+
 use secop_domain::{
-    OcdsPackage, RawSecopAmendment, RawSecopContract, RawSecopDocument, RawSecopProcess,
-    RawSecopTenderer,
+    OcdsPackage, RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument,
+    RawSecopExecution, RawSecopPaa, RawSecopProcess, RawSecopTenderer,
 };
 use thiserror::Error;
 
@@ -34,38 +36,78 @@ impl StorageError {
     }
 }
 
+#[async_trait]
 pub trait ProcessSource {
-    fn fetch_page(&self, offset: u64, limit: u32) -> Result<Vec<RawSecopProcess>, SourceError>;
+    async fn fetch_page(
+        &self,
+        offset: u64,
+        limit: u32,
+    ) -> Result<Vec<RawSecopProcess>, SourceError>;
+
+    async fn fetch_for_portfolios(
+        &self,
+        _portfolio_ids: &[String],
+    ) -> Result<Vec<RawSecopProcess>, SourceError> {
+        Ok(Vec::new())
+    }
 }
 
+#[async_trait]
+pub trait BidSource {
+    async fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopBid>, SourceError>;
+}
+
+#[async_trait]
+pub trait ExecutionSource {
+    async fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopExecution>, SourceError>;
+}
+
+#[async_trait]
+pub trait PaaSource {
+    async fn fetch_for_processes(
+        &self,
+        process_ids: &[String],
+    ) -> Result<Vec<RawSecopPaa>, SourceError>;
+}
+
+#[async_trait]
 pub trait ContractSource {
-    fn fetch_for_processes(
+    async fn fetch_for_processes(
         &self,
         process_ids: &[String],
     ) -> Result<Vec<RawSecopContract>, SourceError>;
 }
 
+#[async_trait]
 pub trait TendererSource {
-    fn fetch_for_processes(
+    async fn fetch_for_processes(
         &self,
         process_ids: &[String],
     ) -> Result<Vec<RawSecopTenderer>, SourceError>;
 }
 
+#[async_trait]
 pub trait AmendmentSource {
-    fn fetch_for_contracts(
+    async fn fetch_for_contracts(
         &self,
         contract_ids: &[String],
     ) -> Result<Vec<RawSecopAmendment>, SourceError>;
 }
 
+#[async_trait]
 pub trait DocumentSource {
-    fn fetch_for_processes(
+    async fn fetch_for_processes(
         &self,
         process_ids: &[String],
     ) -> Result<Vec<RawSecopDocument>, SourceError>;
 
-    fn fetch_for_contracts(
+    async fn fetch_for_contracts(
         &self,
         contract_ids: &[String],
     ) -> Result<Vec<RawSecopDocument>, SourceError>;

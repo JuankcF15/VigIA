@@ -1,11 +1,11 @@
 use mockito::{Matcher, Server};
-use secop_domain::RawSecopProcess;
+use secop_domain::{RawSecopBid, RawSecopProcess};
 use secop_infrastructure::secop_client::SocrataClient;
 use secop_infrastructure::socrata_config::SocrataConfig;
 
-#[test]
-fn fetches_processes_with_pagination_and_app_token_header() {
-    let mut server = Server::new();
+#[tokio::test]
+async fn fetches_processes_with_pagination_and_app_token_header() {
+    let mut server = Server::new_async().await;
     let mock = server
         .mock("GET", "/resource/p6dx-8zbt.json")
         .match_header("x-app-token", "test-token")
@@ -25,6 +25,7 @@ fn fetches_processes_with_pagination_and_app_token_header() {
 
     let rows = client
         .fetch_processes_page(25, 10)
+        .await
         .expect("mock response should be accepted");
 
     assert_eq!(rows[0].id_del_proceso.as_deref(), Some("P-1"));
@@ -33,9 +34,44 @@ fn fetches_processes_with_pagination_and_app_token_header() {
     mock.assert();
 }
 
-#[test]
-fn fetches_typed_contract_rows_with_pagination() {
-    let mut server = Server::new();
+#[tokio::test]
+async fn fetches_process_versions_for_portfolios() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/resource/p6dx-8zbt.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$limit".into(), "50000".into()),
+            Matcher::UrlEncoded("$order".into(), "id_del_proceso".into()),
+            Matcher::UrlEncoded(
+                "$where".into(),
+                "id_del_portafolio in ('PORT-1')".into(),
+            ),
+        ]))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(
+            r#"[{"id_del_proceso":"P-2","id_del_portafolio":"PORT-1","id_adjudicacion":"AWARD-1"}]"#,
+        )
+        .create();
+    let config =
+        SocrataConfig::from_values(Some("test-token"), Some(&server.url()), None, None, None)
+            .expect("test config should be valid");
+    let client = SocrataClient::new(config).expect("test client should be created");
+
+    let rows = client
+        .fetch_processes_for_portfolios(&["PORT-1".to_owned()])
+        .await
+        .expect("related process rows should be fetched");
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id_adjudicacion.as_deref(), Some("AWARD-1"));
+    mock.assert();
+}
+
+#[tokio::test]
+async fn fetches_typed_contract_rows_with_pagination() {
+    let mut server = Server::new_async().await;
     let mock = server
         .mock("GET", "/resource/jbjy-vk9h.json")
         .match_header("x-app-token", "test-token")
@@ -57,6 +93,7 @@ fn fetches_typed_contract_rows_with_pagination() {
 
     let rows = client
         .fetch_contracts_page(10, 5)
+        .await
         .expect("mock response should be accepted");
 
     assert_eq!(rows.len(), 1);
@@ -65,15 +102,31 @@ fn fetches_typed_contract_rows_with_pagination() {
     mock.assert();
 }
 
-#[test]
-fn fetches_related_rows_in_a_batch_and_deduplicates_documents() {
-    let mut server = Server::new();
+#[tokio::test]
+async fn fetches_related_rows_in_a_batch_and_deduplicates_documents() {
+    let mut server = Server::new_async().await;
     let common_query = |field: &str| {
         Matcher::AllOf(vec![
             Matcher::UrlEncoded("$limit".into(), "50000".into()),
             Matcher::UrlEncoded("$order".into(), field.into()),
         ])
     };
+    let bid_mock = server
+        .mock("GET", "/resource/bids-2025.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$limit".into(), "50000".into()),
+            Matcher::UrlEncoded("$order".into(), "identificador_de_la_oferta".into()),
+            Matcher::UrlEncoded(
+                "$where".into(),
+                "id_del_proceso_de_compra in ('P-1', 'P-2')".into(),
+            ),
+        ]))
+        .with_status(200)
+        .with_body(
+            r#"[{"id_del_proceso_de_compra":"P-1","identificador_de_la_oferta":"BID-1","valor_de_la_oferta":"1000","nombre_proveedor":"Proveedor"}]"#,
+        )
+        .create();
     let tenderer_mock = server
         .mock("GET", "/resource/hgi6-6wh3.json")
         .match_header("x-app-token", "test-token")
@@ -122,7 +175,7 @@ fn fetches_related_rows_in_a_batch_and_deduplicates_documents() {
         )
         .create();
 
-    let config = SocrataConfig::from_values_with_related_datasets(
+    let config = SocrataConfig::from_values_with_related_datasets_and_bids(
         Some("test-token"),
         Some(&server.url()),
         None,
@@ -132,21 +185,32 @@ fn fetches_related_rows_in_a_batch_and_deduplicates_documents() {
         None,
         None,
         Some("docs-2024"),
+        Some("bids-2025"),
     )
     .expect("test config should be valid");
     let client = SocrataClient::new(config).expect("test client should be created");
 
     let process_ids = vec!["P-1".to_owned(), "P-2".to_owned()];
+    let bids = client
+        .fetch_bids_for_processes(&process_ids)
+        .await
+        .expect("bids should be fetched");
     let tenderers = client
         .fetch_tenderers_for_processes(&process_ids)
+        .await
         .expect("tenderers should be fetched");
     let amendments = client
         .fetch_amendments_for_contracts(&["C-1".to_owned()])
+        .await
         .expect("amendments should be fetched");
     let documents = client
         .fetch_documents_for_processes(&process_ids)
+        .await
         .expect("documents should be fetched");
 
+    assert_eq!(bids.len(), 1);
+    assert_eq!(bids[0].identificador_de_la_oferta.as_deref(), Some("BID-1"));
+    assert!(matches!(bids[0], RawSecopBid { .. }));
     assert_eq!(tenderers.len(), 1);
     assert_eq!(amendments.len(), 1);
     assert!(
@@ -156,8 +220,38 @@ fn fetches_related_rows_in_a_batch_and_deduplicates_documents() {
     );
     assert_eq!(documents.len(), 1);
     assert_eq!(documents[0].id_documento.as_deref(), Some("D-1"));
+    bid_mock.assert();
     tenderer_mock.assert();
     amendment_mock.assert();
     modification_mock.assert();
     document_mock.assert();
+}
+
+#[tokio::test]
+async fn fetches_one_process_by_id_with_an_escaped_where_clause() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/resource/p6dx-8zbt.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$where".into(), "id_del_proceso = 'P-''quoted'".into()),
+            Matcher::UrlEncoded("$limit".into(), "1".into()),
+        ]))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"[{"id_del_proceso":"P-'quoted"}]"#)
+        .create();
+    let config =
+        SocrataConfig::from_values(Some("test-token"), Some(&server.url()), None, None, None)
+            .expect("test config should be valid");
+    let client = SocrataClient::new(config).expect("test client should be created");
+
+    let process = client
+        .fetch_process_by_id("P-'quoted")
+        .await
+        .expect("mock response should be accepted")
+        .expect("process should exist");
+
+    assert_eq!(process.id_del_proceso.as_deref(), Some("P-'quoted"));
+    mock.assert();
 }

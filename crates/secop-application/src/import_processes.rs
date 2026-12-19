@@ -7,8 +7,11 @@ use serde::Serialize;
 
 use crate::adapt_relations::{ProcessRelations, adapt_process_with_relations};
 use crate::ports::{
-    AmendmentSource, ContractSource, DocumentSource, PackageWriter, ProcessSource, TendererSource,
+    AmendmentSource, BidSource, ContractSource, DocumentSource, ExecutionSource, PaaSource,
+    PackageWriter, ProcessSource, TendererSource,
 };
+
+const BIDS_EXTENSION_URL: &str = "https://raw.githubusercontent.com/open-contracting-extensions/ocds_bid_extension/v1.1.5/extension.json";
 
 #[derive(Debug, Serialize)]
 pub struct RejectedProcess {
@@ -24,21 +27,30 @@ pub struct ProcessImport {
 }
 
 /// Fetches and converts one page through the application source port.
-pub fn import_process_page<S: ProcessSource>(
+pub async fn import_process_page<S: ProcessSource>(
     source: &S,
     offset: u64,
     limit: u32,
 ) -> Result<ProcessImport> {
     let rows = source
         .fetch_page(offset, limit)
+        .await
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch SECOP process page")?;
     build_process_package(&rows)
 }
 
 /// Fetches a process page and all related rows with bounded batch queries.
-pub fn import_process_page_with_relations<
-    S: ProcessSource + ContractSource + TendererSource + AmendmentSource + DocumentSource,
+pub async fn import_process_page_with_relations<
+    S: ProcessSource
+        + BidSource
+        + ContractSource
+        + TendererSource
+        + AmendmentSource
+        + ExecutionSource
+        + PaaSource
+        + DocumentSource
+        + Sync,
 >(
     source: &S,
     offset: u64,
@@ -46,8 +58,28 @@ pub fn import_process_page_with_relations<
 ) -> Result<ProcessImport> {
     let rows = source
         .fetch_page(offset, limit)
+        .await
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch SECOP process page")?;
+    import_process_rows_with_relations(source, rows).await
+}
+
+/// Enriches an already selected set of processes with all related SECOP rows.
+/// This is used by the API when a caller selects one process by its identifier.
+pub async fn import_process_rows_with_relations<
+    S: ProcessSource
+        + BidSource
+        + ContractSource
+        + TendererSource
+        + AmendmentSource
+        + ExecutionSource
+        + PaaSource
+        + DocumentSource
+        + Sync,
+>(
+    source: &S,
+    rows: Vec<RawSecopProcess>,
+) -> Result<ProcessImport> {
     let process_ids = unique_ids(
         rows.iter()
             .filter_map(|row| row.id_del_proceso.as_deref())
@@ -60,8 +92,28 @@ pub fn import_process_page_with_relations<
             row.id_portafolio.as_deref(),
         ]
     }));
+    let portfolio_ids = unique_ids(rows.iter().flat_map(|row| {
+        [
+            row.id_del_portafolio.as_deref(),
+            row.id_portafolio.as_deref(),
+        ]
+    }));
 
+    let related_processes = ProcessSource::fetch_for_portfolios(source, &portfolio_ids)
+        .await
+        .map_err(|error| anyhow::anyhow!(error))
+        .context("failed to fetch related SECOP process versions")?;
+
+    let bids = BidSource::fetch_for_processes(source, &relation_process_ids)
+        .await
+        .map_err(|error| anyhow::anyhow!(error))
+        .context("failed to fetch related SECOP bids")?;
+    let paa = PaaSource::fetch_for_processes(source, &relation_process_ids)
+        .await
+        .map_err(|error| anyhow::anyhow!(error))
+        .context("failed to fetch related SECOP PAA items")?;
     let contracts = ContractSource::fetch_for_processes(source, &relation_process_ids)
+        .await
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch related SECOP contracts")?;
     let contract_ids = unique_ids(
@@ -70,17 +122,25 @@ pub fn import_process_page_with_relations<
             .filter_map(|row| row.id_contrato.as_deref())
             .map(Some),
     );
+    let executions = ExecutionSource::fetch_for_contracts(source, &contract_ids)
+        .await
+        .map_err(|error| anyhow::anyhow!(error))
+        .context("failed to fetch related SECOP execution rows")?;
     let tenderers = TendererSource::fetch_for_processes(source, &process_ids)
+        .await
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch related SECOP tenderers")?;
     let amendments = AmendmentSource::fetch_for_contracts(source, &contract_ids)
+        .await
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch related SECOP amendments")?;
     let mut documents = DocumentSource::fetch_for_processes(source, &relation_process_ids)
+        .await
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch process SECOP documents")?;
     documents.extend(
         DocumentSource::fetch_for_contracts(source, &contract_ids)
+            .await
             .map_err(|error| anyhow::anyhow!(error))
             .context("failed to fetch contract SECOP documents")?,
     );
@@ -89,8 +149,12 @@ pub fn import_process_page_with_relations<
         &rows,
         &ProcessRelations {
             tenderers,
+            bids,
             contracts,
             amendments,
+            executions,
+            paa,
+            related_processes,
             documents: deduplicate_documents(documents),
         },
     )
@@ -142,7 +206,11 @@ pub fn build_process_package_with_relations(
             uri: "https://vigia.example.org".to_owned(),
         },
         license: "https://creativecommons.org/licenses/by/4.0/".to_owned(),
-        extensions: Vec::new(),
+        extensions: if releases.iter().any(|release| release.bids.is_some()) {
+            vec![BIDS_EXTENSION_URL.to_owned()]
+        } else {
+            Vec::new()
+        },
         releases,
     };
 

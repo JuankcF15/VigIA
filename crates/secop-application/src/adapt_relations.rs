@@ -1,9 +1,11 @@
 use std::collections::HashSet;
 
 use secop_domain::{
-    OcdsAmendment, OcdsContract, OcdsContractPeriod, OcdsDocument, OcdsIdentifier,
-    OcdsImplementation, OcdsParty, OcdsRelease, OcdsSupplier, RawSecopAmendment, RawSecopContract,
-    RawSecopDocument, RawSecopProcess, RawSecopTenderer, RawSecopUrl,
+    OcdsAmendment, OcdsAward, OcdsBid, OcdsBidStatistic, OcdsBids, OcdsContract,
+    OcdsContractPeriod, OcdsDocument, OcdsIdentifier, OcdsImplementation, OcdsMilestone, OcdsParty,
+    OcdsPlanning, OcdsRelease, OcdsSupplier, RawSecopAmendment, RawSecopBid, RawSecopContract,
+    RawSecopDocument, RawSecopExecution, RawSecopPaa, RawSecopProcess, RawSecopTenderer,
+    RawSecopUrl,
 };
 
 use crate::adapt_process::{AdapterError, adapt_process};
@@ -11,28 +13,47 @@ use crate::adapt_process::{AdapterError, adapt_process};
 #[derive(Debug, Default)]
 pub struct ProcessRelations {
     pub tenderers: Vec<RawSecopTenderer>,
+    pub bids: Vec<RawSecopBid>,
     pub contracts: Vec<RawSecopContract>,
     pub amendments: Vec<RawSecopAmendment>,
+    pub executions: Vec<RawSecopExecution>,
+    pub paa: Vec<RawSecopPaa>,
+    pub related_processes: Vec<RawSecopProcess>,
     pub documents: Vec<RawSecopDocument>,
 }
 
 /// Enriches one process release with related SECOP rows already fetched in batch.
 ///
-/// This function only uses verified relationships: process IDs for tenderers and
-/// documents, contract IDs for amendments, and the contract's process reference
-/// for contracts. Missing relationships remain absent rather than being inferred.
+/// This function only uses verified relationships: process IDs for tenderers,
+/// documents and PAA items, portfolio-linked process versions for award
+/// resolution, contract IDs for amendments and execution rows, and the
+/// contract's process reference for contracts. Missing relationships remain
+/// absent rather than being inferred.
 pub fn adapt_process_with_relations(
     process: &RawSecopProcess,
     relations: &ProcessRelations,
 ) -> Result<OcdsRelease, AdapterError> {
-    let mut release = adapt_process(process)?;
-    let process_id = required_process_id(process)?;
+    let process = process_with_related_award(process, &relations.related_processes);
+    let mut release = adapt_process(&process)?;
+    let process_id = required_process_id(&process)?;
     let portfolio_id = first_text(&[
         process.id_del_portafolio.as_deref(),
         process.id_portafolio.as_deref(),
     ]);
 
     enrich_tenderers(&mut release, &process_id, relations);
+    enrich_planning(
+        &mut release,
+        &process_id,
+        portfolio_id.as_deref(),
+        relations,
+    )?;
+    enrich_bids(
+        &mut release,
+        &process_id,
+        portfolio_id.as_deref(),
+        relations,
+    )?;
     enrich_contracts(
         &mut release,
         &process_id,
@@ -45,8 +66,136 @@ pub fn adapt_process_with_relations(
         portfolio_id.as_deref(),
         relations,
     )?;
+    refresh_release_tags(&mut release);
 
     Ok(release)
+}
+
+fn refresh_release_tags(release: &mut OcdsRelease) {
+    let mut tags = vec!["tender".to_owned()];
+    if !release.awards.is_empty() {
+        tags.push("award".to_owned());
+    }
+    if !release.contracts.is_empty() {
+        tags.push("contract".to_owned());
+    }
+    if release
+        .contracts
+        .iter()
+        .any(|contract| contract.implementation.is_some())
+    {
+        tags.push("implementation".to_owned());
+    }
+    release.tag = tags;
+}
+
+fn process_with_related_award(
+    process: &RawSecopProcess,
+    related_processes: &[RawSecopProcess],
+) -> RawSecopProcess {
+    if first_text(&[
+        process.id_adjudicacion.as_deref(),
+        process.id_de_adjudicacion.as_deref(),
+    ])
+    .is_some()
+    {
+        return process.clone();
+    }
+
+    let portfolio_id = first_text(&[
+        process.id_del_portafolio.as_deref(),
+        process.id_portafolio.as_deref(),
+    ]);
+    let process_id = clean(process.id_del_proceso.as_deref());
+    let Some(source) = related_processes
+        .iter()
+        .filter(|candidate| {
+            let same_portfolio = portfolio_id.as_deref().is_some_and(|portfolio_id| {
+                first_text(&[
+                    candidate.id_del_portafolio.as_deref(),
+                    candidate.id_portafolio.as_deref(),
+                ])
+                .as_deref()
+                    == Some(portfolio_id)
+            });
+            let same_process = process_id.is_some_and(|process_id| {
+                clean(candidate.id_del_proceso.as_deref()) == Some(process_id)
+            });
+            same_portfolio || same_process
+        })
+        .filter(|candidate| {
+            first_text(&[
+                candidate.id_adjudicacion.as_deref(),
+                candidate.id_de_adjudicacion.as_deref(),
+            ])
+            .is_some()
+        })
+        .max_by_key(|candidate| {
+            first_text(&[
+                candidate.fecha_de_adjudicacion.as_deref(),
+                candidate.fecha_adjudicacion.as_deref(),
+                candidate.fecha_de_publicacion_del.as_deref(),
+                candidate.fecha_de_publicacion.as_deref(),
+            ])
+        })
+    else {
+        return process.clone();
+    };
+
+    let mut enriched = process.clone();
+    enriched.id_adjudicacion = source.id_adjudicacion.clone();
+    enriched.id_de_adjudicacion = source.id_de_adjudicacion.clone();
+    enriched.fecha_de_adjudicacion = source.fecha_de_adjudicacion.clone();
+    enriched.fecha_adjudicacion = source.fecha_adjudicacion.clone();
+    enriched.valor_total_adjudicacion = source.valor_total_adjudicacion;
+    enriched.valor_de_adjudicacion = source.valor_de_adjudicacion;
+    enriched.proveedor_adjudicado = source.proveedor_adjudicado.clone();
+    enriched.proveedor = source.proveedor.clone();
+    enriched.nombre_proveedor = source.nombre_proveedor.clone();
+    enriched.nombre_del_proveedor = source.nombre_del_proveedor.clone();
+    enriched.documento_proveedor = source.documento_proveedor.clone();
+    enriched.nit_proveedor = source.nit_proveedor.clone();
+    enriched.nit_del_proveedor_adjudicado = source.nit_del_proveedor_adjudicado.clone();
+    enriched.documento_del_proveedor = source.documento_del_proveedor.clone();
+    enriched
+}
+
+fn enrich_planning(
+    release: &mut OcdsRelease,
+    process_id: &str,
+    portfolio_id: Option<&str>,
+    relations: &ProcessRelations,
+) -> Result<(), AdapterError> {
+    let Some(paa) = relations
+        .paa
+        .iter()
+        .filter(|paa| {
+            paa.procesos_relacionados
+                .as_deref()
+                .is_some_and(|references| {
+                    contains_process_reference(references, process_id, portfolio_id)
+                })
+        })
+        .filter(|paa| paa.valor_total_esperado.is_some())
+        .max_by(|left, right| {
+            left.version_del_paa
+                .partial_cmp(&right.version_del_paa)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| left.fecha_version.cmp(&right.fecha_version))
+        })
+    else {
+        return Ok(());
+    };
+
+    let rationale = clean(paa.descripcion.as_deref()).map(str::to_owned);
+    let planning = release.planning.get_or_insert_with(|| OcdsPlanning {
+        budget: secop_value(paa.valor_total_esperado.unwrap_or_default()),
+        rationale: None,
+        documents: Vec::new(),
+    });
+    planning.budget = secop_value(paa.valor_total_esperado.unwrap_or_default());
+    planning.rationale = rationale;
+    Ok(())
 }
 
 fn enrich_tenderers(release: &mut OcdsRelease, process_id: &str, relations: &ProcessRelations) {
@@ -94,6 +243,157 @@ fn enrich_tenderers(release: &mut OcdsRelease, process_id: &str, relations: &Pro
     }
 }
 
+fn enrich_bids(
+    release: &mut OcdsRelease,
+    process_id: &str,
+    portfolio_id: Option<&str>,
+    relations: &ProcessRelations,
+) -> Result<(), AdapterError> {
+    let mut details = Vec::new();
+    let mut seen = HashSet::new();
+
+    for bid in relations.bids.iter().filter(|bid| {
+        bid.id_del_proceso_de_compra
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|id| id == process_id || Some(id) == portfolio_id)
+    }) {
+        let Some(id) = clean(bid.identificador_de_la_oferta.as_deref()) else {
+            continue;
+        };
+        if !seen.insert(id.to_owned()) {
+            continue;
+        }
+
+        let tenderers = bid_tenderer(bid)
+            .map(|id| vec![OcdsSupplier { id }])
+            .unwrap_or_default();
+        details.push(OcdsBid {
+            id: id.to_owned(),
+            submission_type: Some("bid".to_owned()),
+            date: normalize_optional_date(bid.fecha_de_registro.as_deref())?,
+            tenderers,
+            value: bid.valor_de_la_oferta.map(secop_value),
+        });
+    }
+
+    if details.is_empty() {
+        return Ok(());
+    }
+
+    let bidder_count = details
+        .iter()
+        .flat_map(|bid| bid.tenderers.iter().map(|tenderer| tenderer.id.as_str()))
+        .collect::<HashSet<_>>()
+        .len();
+    let mut statistics = vec![OcdsBidStatistic {
+        id: "bids-count".to_owned(),
+        measure: "bids".to_owned(),
+        value: details.len() as f64,
+    }];
+    if bidder_count > 0 {
+        statistics.push(OcdsBidStatistic {
+            id: "bidders-count".to_owned(),
+            measure: "bidders".to_owned(),
+            value: bidder_count as f64,
+        });
+    }
+
+    release.bids = Some(OcdsBids {
+        details,
+        statistics,
+    });
+    Ok(())
+}
+
+fn bid_tenderer(bid: &RawSecopBid) -> Option<String> {
+    let identifier = clean(bid.c_digo_proveedor.as_deref())
+        .or_else(|| clean(bid.nit_del_proveedor.as_deref()))
+        .or_else(|| clean(bid.nombre_proveedor.as_deref()))?;
+    Some(format!("CO-PROVIDER-{identifier}"))
+}
+
+type ContractSupplier = (String, String, String, String);
+
+fn resolve_contract_award_id(
+    release: &mut OcdsRelease,
+    contract: &RawSecopContract,
+) -> Option<String> {
+    let explicit_award_id = first_text(&[
+        contract.id_adjudicacion.as_deref(),
+        contract.id_de_adjudicacion.as_deref(),
+    ]);
+
+    if let Some(id) = explicit_award_id {
+        if !release.awards.iter().any(|award| award.id == id) {
+            release.awards.push(OcdsAward {
+                id: id.clone(),
+                description: None,
+                value: None,
+                date: None,
+                suppliers: Vec::new(),
+                documents: Vec::new(),
+            });
+        }
+        return Some(id);
+    }
+
+    release.awards.first().map(|award| award.id.clone())
+}
+
+fn contract_supplier(contract: &RawSecopContract) -> Option<ContractSupplier> {
+    let name = clean(contract.proveedor_adjudicado.as_deref())?.to_owned();
+    let (scheme, identifier) =
+        if let Some(document) = clean(contract.documento_proveedor.as_deref()) {
+            ("CO-NIT", document.to_owned())
+        } else {
+            let code = clean(contract.codigo_proveedor.as_deref())?;
+            ("SECOP", code.to_owned())
+        };
+
+    Some((
+        format!("CO-PROVIDER-{identifier}"),
+        name,
+        scheme.to_owned(),
+        identifier,
+    ))
+}
+
+fn add_supplier_party(release: &mut OcdsRelease, supplier: &ContractSupplier) {
+    let (id, name, scheme, identifier) = supplier;
+    if let Some(party) = release.parties.iter_mut().find(|party| party.id == *id) {
+        if !party.roles.iter().any(|role| role == "supplier") {
+            party.roles.push("supplier".to_owned());
+        }
+        return;
+    }
+
+    release.parties.push(OcdsParty {
+        id: id.clone(),
+        name: name.clone(),
+        identifier: OcdsIdentifier {
+            scheme: scheme.clone(),
+            id: identifier.clone(),
+        },
+        roles: vec!["supplier".to_owned()],
+    });
+}
+
+fn add_award_supplier(release: &mut OcdsRelease, award_id: &str, supplier_id: &str) {
+    let Some(award) = release.awards.iter_mut().find(|award| award.id == award_id) else {
+        return;
+    };
+    if !award
+        .suppliers
+        .iter()
+        .any(|supplier| supplier.id == supplier_id)
+    {
+        award.suppliers.push(OcdsSupplier {
+            id: supplier_id.to_owned(),
+        });
+    }
+}
+
 fn enrich_contracts(
     release: &mut OcdsRelease,
     process_id: &str,
@@ -111,6 +411,15 @@ fn enrich_contracts(
             continue;
         };
 
+        let Some(award_id) = resolve_contract_award_id(release, raw_contract) else {
+            continue;
+        };
+
+        if let Some(supplier) = contract_supplier(raw_contract) {
+            add_supplier_party(release, &supplier);
+            add_award_supplier(release, &award_id, &supplier.0);
+        }
+
         let amendments = relations
             .amendments
             .iter()
@@ -126,6 +435,20 @@ fn enrich_contracts(
             .into_iter()
             .flatten()
             .collect();
+
+        let milestones = relations
+            .executions
+            .iter()
+            .filter(|execution| {
+                execution
+                    .identificadorcontrato
+                    .as_deref()
+                    .map(str::trim)
+                    .is_some_and(|id| id == contract_id)
+            })
+            .enumerate()
+            .map(|(index, execution)| build_milestone(contract_id, index, execution))
+            .collect::<Result<Vec<_>, _>>()?;
 
         let mut documents = Vec::new();
         let mut implementation_documents = Vec::new();
@@ -146,7 +469,7 @@ fn enrich_contracts(
 
         release.contracts.push(OcdsContract {
             id: contract_id.to_owned(),
-            award_id: None,
+            award_id,
             date_signed: normalize_optional_date(raw_contract.fecha_de_firma.as_deref())?,
             period: build_contract_period(raw_contract)?,
             value: raw_contract
@@ -154,9 +477,11 @@ fn enrich_contracts(
                 .map(|amount| secop_value(amount)),
             amendments,
             documents,
-            implementation: (!implementation_documents.is_empty()).then_some(OcdsImplementation {
-                documents: implementation_documents,
-            }),
+            implementation: (!milestones.is_empty() || !implementation_documents.is_empty())
+                .then_some(OcdsImplementation {
+                    milestones,
+                    documents: implementation_documents,
+                }),
         });
     }
 
@@ -195,6 +520,7 @@ fn attach_process_documents(
                     implementation.documents.push(document);
                 } else {
                     release.contracts[0].implementation = Some(OcdsImplementation {
+                        milestones: Vec::new(),
                         documents: vec![document],
                     });
                 }
@@ -227,6 +553,28 @@ fn build_amendment(raw: &RawSecopAmendment) -> Result<Option<OcdsAmendment>, Ada
         rationale: clean(raw.tipo.as_deref()).map(str::to_owned),
         description: clean(raw.descripcion.as_deref()).map(str::to_owned),
     }))
+}
+
+fn build_milestone(
+    contract_id: &str,
+    index: usize,
+    execution: &RawSecopExecution,
+) -> Result<OcdsMilestone, AdapterError> {
+    let due_date = normalize_optional_date(execution.fechadeentregaesperada.as_deref())?;
+    let date_met = normalize_optional_date(execution.fechadeentregareal.as_deref())?;
+    let title = first_text(&[
+        execution.descripci_n.as_deref(),
+        execution.nombreplan.as_deref(),
+        execution.tipoejecucion.as_deref(),
+    ])
+    .unwrap_or_else(|| "Ejecución contractual".to_owned());
+
+    Ok(OcdsMilestone {
+        id: format!("{contract_id}-execution-{index}"),
+        title,
+        due_date,
+        date_met,
+    })
 }
 
 fn build_contract_period(
@@ -420,7 +768,13 @@ fn first_text(values: &[Option<&str>]) -> Option<String> {
 }
 
 fn clean(value: Option<&str>) -> Option<&str> {
-    value.map(str::trim).filter(|value| !value.is_empty())
+    value.map(str::trim).filter(|value| {
+        !value.is_empty()
+            && !matches!(
+                value.to_ascii_lowercase().as_str(),
+                "no definido" | "no adjudicado" | "no aplica" | "no disponible" | "n/a" | "na"
+            )
+    })
 }
 
 fn normalize_optional_date(value: Option<&str>) -> Result<Option<String>, AdapterError> {
@@ -452,8 +806,21 @@ fn is_date_only(value: &str) -> bool {
             .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
 }
 
-fn contains_any(value: &str, terms: &[&str]) -> bool {
-    terms.iter().any(|term| value.contains(term))
+fn contains_process_reference(value: &str, process_id: &str, portfolio_id: Option<&str>) -> bool {
+    let mut references = value
+        .split(|character: char| {
+            character == ',' || character == ';' || character == '|' || character.is_whitespace()
+        })
+        .map(str::trim)
+        .filter(|reference| !reference.is_empty());
+
+    references.clone().any(|reference| reference == process_id)
+        || portfolio_id
+            .is_some_and(|portfolio_id| references.any(|reference| reference == portfolio_id))
+}
+
+fn contains_any(value: &str, candidates: &[&str]) -> bool {
+    candidates.iter().any(|term| value.contains(term))
 }
 
 fn secop_value(amount: f64) -> secop_domain::OcdsValue {

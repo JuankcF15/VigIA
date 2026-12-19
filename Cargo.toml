@@ -6,4 +6,5 @@ members = [
     "crates/secop-indicators",
     "crates/secop-infrastructure",
     "crates/secop-cli",
+    "crates/secop-server",
 ]

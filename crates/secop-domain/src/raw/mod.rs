@@ -1,14 +1,20 @@
 mod amendment;
+mod bid;
 mod contract;
 mod deserializers;
 mod document;
+mod execution;
+mod paa;
 mod process;
 mod tenderer;
 mod url;
 
 pub use amendment::RawSecopAmendment;
+pub use bid::RawSecopBid;
 pub use contract::RawSecopContract;
 pub use document::RawSecopDocument;
+pub use execution::RawSecopExecution;
+pub use paa::RawSecopPaa;
 pub use process::RawSecopProcess;
 pub use tenderer::RawSecopTenderer;
 pub use url::RawSecopUrl;

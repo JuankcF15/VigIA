@@ -42,6 +42,12 @@ pub struct RawSecopContract {
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub proveedor_adjudicado: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
+    pub codigo_proveedor: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_text")]
+    pub id_adjudicacion: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_text")]
+    pub id_de_adjudicacion: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub es_grupo: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub es_pyme: Option<String>,

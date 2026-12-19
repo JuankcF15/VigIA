@@ -49,19 +49,21 @@ OCDS release package
 
 El ejemplo completo está en [`docs/examples/vigia-ocds-package-v0.1.json`](../examples/vigia-ocds-package-v0.1.json).
 
+En los snapshots enriquecidos, `release.tag` es acumulativo: siempre contiene `tender` y agrega `award`, `contract` e `implementation` cuando esas secciones tienen datos. La presencia de `bids` no crea un tag `bid`, porque esa no es una etiqueta OCDS válida; las ofertas permanecen bajo la extensión de ofertas.
+
 ## 3. Identificadores
 
 | Concepto | Regla v0.1 | Ejemplo |
 |---|---|---|
-| `ocid` | Usar el OCID colombiano cuando exista; si solo existe el identificador SECOP, construirlo de forma estable y registrar la regla | `ocds-k50g02-CO1.BDOS.530647` |
-| `release.id` | Identificador de la publicación o snapshot; no debe cambiar para el mismo evento | `CO1.BDOS.530647` |
-| `tender.id` | Referencia del procedimiento publicada por SECOP | `CMA-DO-SRT-139-2018` |
+| `ocid` | Usar el identificador estable que conecta las etapas y datasets del mismo proceso; en SECOP II actual, `id_del_portafolio`/`CO1.BDOS` es la llave observada para contratos y documentos | `ocds-k50g02-CO1.BDOS.530647` |
+| `release.id` | Identificador de la publicación o snapshot; debe distinguir procesos aunque compartan portafolio | `secop-CO1.REQ.530647-snapshot` |
+| `tender.id` | Referencia del procedimiento publicada por SECOP; conservar `id_del_proceso`/`CO1.REQ` cuando no exista una referencia de entidad | `CO1.REQ.530647` |
 | `award.id` | Identificador de adjudicación publicado por SECOP | `CO1.PCCNTR.646415` |
 | `contract.id` | Identificador de contrato publicado por SECOP | `CO1.PCCNTR.646415` |
 | `Document.id` | Identificador estable del documento dentro del proceso; preferir `id_documento` de SECOP | `secop-document-123456` |
 | Parte/organización | Identificador estable y normalizado; conservar NIT y código SECOP en `identifier` o `additionalIdentifiers` cuando corresponda | `CO-NIT-800215807` |
 
-No se debe confundir `id_del_portafolio`, `id_del_proceso`, `notice_uid`, OCID y número de contrato. El adaptador debe conservar todos los identificadores originales en provenance aunque solo uno sea usado como llave OCDS.
+No se debe confundir `id_del_portafolio`, `id_del_proceso`, `notice_uid`, OCID y número de contrato. En la fuente actual, `CO1.REQ` (`id_del_proceso`) identifica el proceso publicado, mientras que `CO1.BDOS` (`id_del_portafolio`) permite enlazar contratos y documentos relacionados; por eso no son intercambiables. El adaptador debe conservar todos los identificadores originales en provenance aunque solo uno sea usado como llave OCDS.
 
 ## 4. Mapeo SECOP II → OCDS
 
@@ -69,7 +71,7 @@ No se debe confundir `id_del_portafolio`, `id_del_proceso`, `notice_uid`, OCID y
 
 | SECOP II | OCDS v0.1 | Observación |
 |---|---|---|
-| `id_del_proceso` / `notice_uid` | `ocid`, `tender.id`, `source` de provenance | La selección exacta depende de la fuente; no sobreescribir identificadores originales |
+| `id_del_proceso` / `notice_uid` | `tender.id`, `release.id` de snapshot y provenance | `CO1.REQ` identifica el proceso de la fuente; no sustituirlo por el portafolio |
 | `fecha_de_publicacion_del` | `release.date` cuando represente la fecha de publicación del evento | Si solo hay fecha sin hora, usar una hora convencional y documentar la transformación |
 | `entidad`, `nit_entidad` | `parties[]`, `buyer`, `tender.procuringEntity` | La entidad completa se declara una vez en `parties[]` |
 | `nombre_del_procedimiento` | `tender.title` | Mantener español con `language: "es"` |
@@ -95,6 +97,8 @@ No se debe confundir `id_del_portafolio`, `id_del_proceso`, `notice_uid`, OCID y
 | `proveedor_adjudicado`, `documento_proveedor` | `parties[]` + `awards[].suppliers` | El proveedor debe ser referenciado, no duplicado en cada bloque |
 | `dias_adicionados` y modificaciones | `contracts[].amendments[]` o extensión oficial de cambios cuando exista evidencia suficiente | Días adicionados no equivalen a valor de adición |
 | `valor_facturado`, `valor_pagado`, transacciones | `contracts[].implementation` cuando la fuente tenga detalle compatible | No convertir acumulados en transacciones individuales inventadas |
+| PAA `procesos_relacionados`, `valor_total_esperado`, `descripcion` | `planning.budget` + `planning.rationale` | Se selecciona la versión más reciente vinculable; el historial completo queda pendiente de preservación fuera del release |
+| Ejecución `identificadorcontrato`, fechas de entrega y plan | `contracts[].implementation.milestones[]` | Se conservan hitos vinculados al contrato; porcentajes y cantidades quedan raw hasta pasar por calidad |
 
 ## 5. Política de extensiones oficiales
 
@@ -104,18 +108,19 @@ Las extensiones se declaran en `package.extensions` mediante la URL de su `exten
 
 | Extensión | Uso | Estado v0.1 |
 |---|---|---|
-| [Bid statistics and details](https://extensions.open-contracting.org/en/extensions/bids/) | Ofertas individuales, estado, valores y estadísticas de ofertas | Candidata P0; activar solo con datos de ofertas compatibles |
-| [Lots](https://extensions.open-contracting.org/en/extensions/lots/) | Lotes y relación entre lotes, ítems, ofertas y contratos | Candidata P0/P1; activar cuando SECOP publique lotes utilizables |
+| [Bid statistics and details](https://extensions.open-contracting.org/en/extensions/bids/) | Ofertas individuales, estado, valores y estadísticas de ofertas | **Activa P0** en el importador cuando el release contiene `bids.details` o `bids.statistics` |
+| [Lots](https://extensions.open-contracting.org/en/extensions/lots/) | Lotes y relación entre lotes, ítems, ofertas, adjudicaciones o contratos | Candidata P0/P1; **pendiente** hasta demostrar relaciones por lote |
 | [Enquiries](https://extensions.open-contracting.org/en/extensions/enquiries/master/) | Preguntas y respuestas | Candidata P1; activar con registros vinculables |
 | [Document Details](https://extensions.open-contracting.org/en/extensions/documentation_details/master/) | `pageStart`, `pageEnd`, acceso y autor del documento | Activar cuando se publiquen referencias de página o acceso |
 | [Legal basis](https://extensions.open-contracting.org/en/extensions/legalBasis/) | Base legal del procedimiento | Candidata P1; requiere mapeo jurídico real |
 | [Procurement method rationale classifications](https://extensions.open-contracting.org/en/extensions/procurement_method_rationale/) | Clasificación de la justificación del método | Candidata P1; requiere catálogo local/normativo |
 | [Selection Criteria](https://extensions.open-contracting.org/en/extensions/selectionCriteria/) | Condiciones y criterios de participación | Candidata P1; normalmente requiere documentos |
-| [Unstructured changes](https://extensions.open-contracting.org/en/extensions/unstructured_changes/) | Descripción de cambios no estructurados | Candidata P1 para modificaciones documentadas |
-| [Contract Completion](https://extensions.open-contracting.org/en/extensions/contract_completion/) | Valor final y fecha de cierre de implementación | Futura, depende de cobertura de ejecución |
+| [Unstructured changes](https://extensions.open-contracting.org/en/extensions/unstructured_changes/) | Descripción de cambios no estructurados | Candidata P1; **pendiente** hasta conservar old/new value y `where` sin inferencias |
+| Amendment rationale classifications | Clasificación controlada del motivo de una modificación | Candidata P1; **pendiente** de catálogo jurídico y mapeo estable. `amendmentRationale` textual ya usa el núcleo OCDS |
+| [Contract Completion](https://extensions.open-contracting.org/en/extensions/contract_completion/) | Valor final y fecha de cierre de implementación | Futura; la ejecución actual solo incorpora hitos y no define todavía un valor final |
 | [Statistics](https://github.com/open-contracting-extensions/ocds_statistics_extension) | Estadísticas publicadas del proceso | No activar aún: las métricas de SECOP observadas presentan duplicados/contradicciones |
 
-Las URLs exactas fijadas para una ejecución están registradas en [`docs/schemas/ocds-vigia-extension-lock-v0.1.json`](../schemas/ocds-vigia-extension-lock-v0.1.json). En el ejemplo v0.1 se usan extensiones solo si el contenido del paquete las necesita; no se declara una extensión por anticipación.
+Las URLs exactas fijadas para una ejecución están registradas en [`docs/schemas/ocds-vigia-extension-lock-v0.1.json`](../schemas/ocds-vigia-extension-lock-v0.1.json). En el código actual, `Bids` se declara solo si el contenido del paquete contiene ofertas; no se declaran por anticipación `Lots`, `Unstructured changes`, `Amendment rationale classifications` ni `Contract Completion`.
 
 ## 6. Tratamiento documental
 

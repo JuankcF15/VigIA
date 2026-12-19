@@ -7,6 +7,7 @@
     "declareOnlyWhenUsed": true,
     "officialMaintainerRequired": true,
     "packageExampleDeclaredExtensions": [],
+    "runtimeDeclaredExtensions": ["bids"],
     "note": "Estas extensiones están fijadas para el prototipo, pero solo deben aparecer en package.extensions cuando el paquete contenga campos de la extensión."
   },
   "extensions": [
@@ -69,6 +70,26 @@
       "documentationUrl": "https://extensions.open-contracting.org/en/extensions/documentation_details/master/",
       "activationCondition": "La fuente publica páginas, detalles de acceso o autoría del documento.",
       "initialIndicators": ["R001", "R004", "R005", "R006", "R007", "R020", "R037", "R056"]
+    },
+    {
+      "key": "unstructured_changes",
+      "name": "Unstructured changes",
+      "maintainer": "Open Contracting Partnership",
+      "version": "master",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_unstructuredChanges_extension/master/extension.json",
+      "documentationUrl": "https://extensions.open-contracting.org/en/extensions/unstructuredChanges/",
+      "activationCondition": "El adaptador conserva oldValue, newValue y where de cada cambio sin inferirlos desde una descripción genérica.",
+      "initialIndicators": []
+    },
+    {
+      "key": "amendment_rationale_classifications",
+      "name": "Amendment rationale classifications",
+      "maintainer": "Open Contracting Partnership",
+      "version": "master",
+      "extensionUrl": "https://raw.githubusercontent.com/open-contracting-extensions/ocds_amendment_rationale_classifications_extension/master/extension.json",
+      "documentationUrl": "https://github.com/open-contracting-extensions/ocds_amendment_rationale_classifications_extension",
+      "activationCondition": "Existe un catálogo versionado y una clasificación reproducible del tipo de modificación.",
+      "initialIndicators": []
     }
   ],
   "pendingExtensions": [
@@ -87,6 +108,10 @@
     {
       "name": "Unstructured changes",
       "reason": "Requiere validar la fuente de modificaciones y su relación con contratos."
+    },
+    {
+      "name": "Amendment rationale classifications",
+      "reason": "Requiere un catálogo versionado para distinguir adición monetaria, prórroga, liquidación, terminación y corrección técnica."
     },
     {
       "name": "Contract Completion",

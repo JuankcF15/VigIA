@@ -8,6 +8,13 @@ fn builds_config_with_socrata_defaults() {
     assert_eq!(config.base_url(), "https://www.datos.gov.co");
     assert_eq!(config.processes_dataset_id(), "p6dx-8zbt");
     assert_eq!(config.contracts_dataset_id(), "jbjy-vk9h");
+    assert_eq!(config.bids_dataset_ids(), &["b28v-edj8", "wi7w-2nvm"]);
+    assert_eq!(config.execution_dataset_id(), "mfmm-jqmq");
+    assert_eq!(config.paa_dataset_id(), "9sue-ezhx");
+    assert_eq!(config.sanctions_dataset_id(), "it5q-hg94");
+    assert_eq!(config.integrated_dataset_id(), "rpmr-utcd");
+    assert_eq!(config.secop_i_processes_dataset_id(), "f789-7hwg");
+    assert_eq!(config.rues_dataset_id(), "c82u-588k");
     assert_eq!(config.page_size(), 5_000);
     assert!(config.has_app_token());
 }
