@@ -44,6 +44,10 @@ pub trait ProcessSource {
         limit: u32,
     ) -> Result<Vec<RawSecopProcess>, SourceError>;
 
+    async fn fetch_by_id(&self, _process_id: &str) -> Result<Option<RawSecopProcess>, SourceError> {
+        Ok(None)
+    }
+
     async fn fetch_for_portfolios(
         &self,
         _portfolio_ids: &[String],
@@ -74,6 +78,43 @@ pub trait PaaSource {
         &self,
         process_ids: &[String],
     ) -> Result<Vec<RawSecopPaa>, SourceError>;
+
+    async fn fetch_for_processes_with_references(
+        &self,
+        process_ids: &[String],
+        references: &[String],
+    ) -> Result<Vec<RawSecopPaa>, SourceError> {
+        let rows = self.fetch_for_processes(process_ids).await?;
+        if rows.is_empty() && !references.is_empty() {
+            return self.fetch_for_processes(references).await;
+        }
+        Ok(rows)
+    }
+
+    async fn fetch_for_process_context(
+        &self,
+        process: &RawSecopProcess,
+    ) -> Result<Vec<RawSecopPaa>, SourceError> {
+        let process_ids = [
+            process.id_del_proceso.as_deref(),
+            process.id_del_portafolio.as_deref(),
+            process.id_portafolio.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+        let references = [
+            process.referencia_del_proceso.as_deref(),
+            process.referencia.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+        self.fetch_for_processes_with_references(&process_ids, &references)
+            .await
+    }
 }
 
 #[async_trait]

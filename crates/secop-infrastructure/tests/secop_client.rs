@@ -1,5 +1,5 @@
 use mockito::{Matcher, Server};
-use secop_domain::{RawSecopBid, RawSecopProcess};
+use secop_domain::{RawSecopBid, RawSecopPaa, RawSecopProcess};
 use secop_infrastructure::secop_client::SocrataClient;
 use secop_infrastructure::socrata_config::SocrataConfig;
 
@@ -66,6 +66,81 @@ async fn fetches_process_versions_for_portfolios() {
 
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].id_adjudicacion.as_deref(), Some("AWARD-1"));
+    mock.assert();
+}
+
+#[tokio::test]
+async fn fetches_paa_rows_when_a_process_reference_is_embedded_in_text() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/resource/9sue-ezhx.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$limit".into(), "50000".into()),
+            Matcher::UrlEncoded("$order".into(), "identificador_unico".into()),
+            Matcher::UrlEncoded(
+                "$where".into(),
+                "procesos_relacionados like '%CO1.REQ.1%' OR procesos_relacionados like '%CO1.BDOS.1%'".into(),
+            ),
+        ]))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(
+            r#"[{"identificador_unico":"PAA-1","procesos_relacionados":"CPS 1\tCO1.BDOS.1"}]"#,
+        )
+        .create();
+    let config =
+        SocrataConfig::from_values(Some("test-token"), Some(&server.url()), None, None, None)
+            .expect("test config should be valid");
+    let client = SocrataClient::new(config).expect("test client should be created");
+
+    let rows = client
+        .fetch_paa_for_processes(&["CO1.REQ.1".to_owned(), "CO1.BDOS.1".to_owned()])
+        .await
+        .expect("PAA response should be accepted");
+
+    assert_eq!(rows.len(), 1);
+    assert!(matches!(rows[0], RawSecopPaa { .. }));
+    mock.assert();
+}
+
+#[tokio::test]
+async fn fetches_contextual_paa_rows_with_entity_and_year_filters() {
+    let mut server = Server::new_async().await;
+    let mock = server
+        .mock("GET", "/resource/9sue-ezhx.json")
+        .match_header("x-app-token", "test-token")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("$limit".into(), "50000".into()),
+            Matcher::UrlEncoded("$order".into(), "identificador_unico".into()),
+            Matcher::UrlEncoded(
+                "$where".into(),
+                "nit_entidad = '900123456' AND annio = 2023 AND (procesos_relacionados like '%P-1%' OR procesos_relacionados like '%PORT-1%')".into(),
+            ),
+        ]))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"[{"identificador_unico":"PAA-1","procesos_relacionados":"P-1"}]"#)
+        .create();
+    let config =
+        SocrataConfig::from_values(Some("test-token"), Some(&server.url()), None, None, None)
+            .expect("test config should be valid");
+    let client = SocrataClient::new(config).expect("test client should be created");
+    let process: RawSecopProcess = serde_json::from_value(serde_json::json!({
+        "id_del_proceso": "P-1",
+        "id_del_portafolio": "PORT-1",
+        "nit_entidad": "900123456",
+        "fecha_de_publicacion_del": "2023-08-31"
+    }))
+    .expect("test process should be valid");
+
+    let rows = client
+        .fetch_paa_for_process_context(&process)
+        .await
+        .expect("contextual PAA response should be accepted");
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].identificador_unico.as_deref(), Some("PAA-1"));
     mock.assert();
 }
 

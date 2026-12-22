@@ -64,6 +64,10 @@ pub struct RawSecopProcess {
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub fecha_de_recepcion_de: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
+    pub fecha_de_apertura_de_respuesta: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_text")]
+    pub fecha_de_apertura_efectiva: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub fecha_de_cierre: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub fecha_limite_presentacion: Option<String>,

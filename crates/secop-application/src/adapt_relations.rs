@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use secop_domain::{
-    OcdsAmendment, OcdsAward, OcdsBid, OcdsBidStatistic, OcdsBids, OcdsContract,
+    OcdsAmendment, OcdsAward, OcdsBid, OcdsBidStatistic, OcdsBids, OcdsBudget, OcdsContract,
     OcdsContractPeriod, OcdsDocument, OcdsIdentifier, OcdsImplementation, OcdsMilestone, OcdsParty,
     OcdsPlanning, OcdsRelease, OcdsSupplier, RawSecopAmendment, RawSecopBid, RawSecopContract,
     RawSecopDocument, RawSecopExecution, RawSecopPaa, RawSecopProcess, RawSecopTenderer,
@@ -9,6 +9,7 @@ use secop_domain::{
 };
 
 use crate::adapt_process::{AdapterError, adapt_process};
+use crate::quality::QualityEngine;
 
 #[derive(Debug, Default)]
 pub struct ProcessRelations {
@@ -40,12 +41,17 @@ pub fn adapt_process_with_relations(
         process.id_del_portafolio.as_deref(),
         process.id_portafolio.as_deref(),
     ]);
+    let process_reference = first_text(&[
+        process.referencia_del_proceso.as_deref(),
+        process.referencia.as_deref(),
+    ]);
 
     enrich_tenderers(&mut release, &process_id, relations);
     enrich_planning(
         &mut release,
         &process_id,
         portfolio_id.as_deref(),
+        process_reference.as_deref(),
         relations,
     )?;
     enrich_bids(
@@ -72,7 +78,11 @@ pub fn adapt_process_with_relations(
 }
 
 fn refresh_release_tags(release: &mut OcdsRelease) {
-    let mut tags = vec!["tender".to_owned()];
+    let mut tags = Vec::new();
+    if release.planning.is_some() {
+        tags.push("planning".to_owned());
+    }
+    tags.push("tender".to_owned());
     if !release.awards.is_empty() {
         tags.push("award".to_owned());
     }
@@ -164,6 +174,7 @@ fn enrich_planning(
     release: &mut OcdsRelease,
     process_id: &str,
     portfolio_id: Option<&str>,
+    process_reference: Option<&str>,
     relations: &ProcessRelations,
 ) -> Result<(), AdapterError> {
     let Some(paa) = relations
@@ -173,10 +184,17 @@ fn enrich_planning(
             paa.procesos_relacionados
                 .as_deref()
                 .is_some_and(|references| {
-                    contains_process_reference(references, process_id, portfolio_id)
+                    contains_process_reference(
+                        references,
+                        process_id,
+                        portfolio_id,
+                        process_reference,
+                    )
                 })
         })
-        .filter(|paa| paa.valor_total_esperado.is_some())
+        .filter(|paa| {
+            paa.valor_total_esperado.is_some() || paa.valor_esperado_de_presupuesto.is_some()
+        })
         .max_by(|left, right| {
             left.version_del_paa
                 .partial_cmp(&right.version_del_paa)
@@ -188,14 +206,59 @@ fn enrich_planning(
     };
 
     let rationale = clean(paa.descripcion.as_deref()).map(str::to_owned);
+    let budget = paa
+        .valor_total_esperado
+        .or(paa.valor_esperado_de_presupuesto)
+        .unwrap_or_default();
+    let paa_id = first_text(&[paa.identificador_unico.as_deref(), paa.id.as_deref()])
+        .unwrap_or_else(|| process_id.to_owned());
+    let planning_budget = OcdsBudget {
+        id: Some(paa_id.clone()),
+        description: rationale.clone(),
+        amount: secop_value(budget),
+        project: None,
+        project_id: None,
+        uri: None,
+    };
     let planning = release.planning.get_or_insert_with(|| OcdsPlanning {
-        budget: secop_value(paa.valor_total_esperado.unwrap_or_default()),
+        budget: planning_budget.clone(),
         rationale: None,
         documents: Vec::new(),
+        milestones: Vec::new(),
     });
-    planning.budget = secop_value(paa.valor_total_esperado.unwrap_or_default());
+    planning.budget = planning_budget;
     planning.rationale = rationale;
+    planning.milestones = paa_milestones(paa, &paa_id);
     Ok(())
+}
+
+fn paa_milestones(paa: &RawSecopPaa, paa_id: &str) -> Vec<OcdsMilestone> {
+    [
+        (
+            "preProcurement",
+            "Fecha estimada de inicio del proceso en PAA",
+            paa.fecha_esperada_de_inicio.as_deref(),
+            "start",
+        ),
+        (
+            "preProcurement",
+            "Fecha estimada de recepción del proceso en PAA",
+            paa.fecha_esperada_de_recepcion.as_deref(),
+            "reception",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(milestone_type, title, raw_date, suffix)| {
+        let date = normalize_optional_date(raw_date).ok().flatten()?;
+        Some(OcdsMilestone {
+            id: format!("paa-{paa_id}-{suffix}"),
+            title: title.to_owned(),
+            milestone_type: Some(milestone_type.to_owned()),
+            due_date: Some(date),
+            date_met: None,
+        })
+    })
+    .collect()
 }
 
 fn enrich_tenderers(release: &mut OcdsRelease, process_id: &str, relations: &ProcessRelations) {
@@ -257,6 +320,7 @@ fn enrich_bids(
             .as_deref()
             .map(str::trim)
             .is_some_and(|id| id == process_id || Some(id) == portfolio_id)
+            && QualityEngine::bid_is_publishable(bid, process_id, portfolio_id)
     }) {
         let Some(id) = clean(bid.identificador_de_la_oferta.as_deref()) else {
             continue;
@@ -406,6 +470,7 @@ fn enrich_contracts(
             .as_deref()
             .map(str::trim)
             .is_some_and(|id| id == process_id || Some(id) == portfolio_id)
+            && QualityEngine::contract_core_is_publishable(contract)
     }) {
         let Some(contract_id) = clean(raw_contract.id_contrato.as_deref()) else {
             continue;
@@ -429,6 +494,7 @@ fn enrich_contracts(
                     .as_deref()
                     .map(str::trim)
                     .is_some_and(|id| id == contract_id)
+                    && QualityEngine::amendment_is_publishable(amendment)
             })
             .map(build_amendment)
             .collect::<Result<Vec<_>, _>>()?
@@ -445,6 +511,7 @@ fn enrich_contracts(
                     .as_deref()
                     .map(str::trim)
                     .is_some_and(|id| id == contract_id)
+                    && QualityEngine::execution_is_publishable(execution)
             })
             .enumerate()
             .map(|(index, execution)| build_milestone(contract_id, index, execution))
@@ -467,14 +534,16 @@ fn enrich_contracts(
             }
         }
 
+        let date_signed = normalize_optional_date(raw_contract.fecha_de_firma.as_deref())?;
+        let contract_milestones = build_contract_milestones(date_signed.as_deref());
+
         release.contracts.push(OcdsContract {
             id: contract_id.to_owned(),
             award_id,
-            date_signed: normalize_optional_date(raw_contract.fecha_de_firma.as_deref())?,
+            date_signed,
             period: build_contract_period(raw_contract)?,
-            value: raw_contract
-                .valor_del_contrato
-                .map(|amount| secop_value(amount)),
+            value: raw_contract.valor_del_contrato.map(secop_value),
+            milestones: contract_milestones,
             amendments,
             documents,
             implementation: (!milestones.is_empty() || !implementation_documents.is_empty())
@@ -572,9 +641,43 @@ fn build_milestone(
     Ok(OcdsMilestone {
         id: format!("{contract_id}-execution-{index}"),
         title,
+        milestone_type: execution_milestone_type(execution),
         due_date,
         date_met,
     })
+}
+
+fn execution_milestone_type(execution: &RawSecopExecution) -> Option<String> {
+    let haystack = format!(
+        "{} {} {}",
+        execution.tipoejecucion.as_deref().unwrap_or_default(),
+        execution.nombreplan.as_deref().unwrap_or_default(),
+        execution.descripci_n.as_deref().unwrap_or_default()
+    )
+    .to_lowercase();
+
+    if contains_any(&haystack, &["entrega", "recib", "suministro"]) {
+        Some("delivery".to_owned())
+    } else if contains_any(&haystack, &["informe", "report", "supervisi"]) {
+        Some("reporting".to_owned())
+    } else if contains_any(&haystack, &["pago", "pagad", "factur"]) {
+        Some("payment".to_owned())
+    } else {
+        None
+    }
+}
+
+fn build_contract_milestones(date_signed: Option<&str>) -> Vec<OcdsMilestone> {
+    date_signed
+        .map(|date| OcdsMilestone {
+            id: "contract-signature".to_owned(),
+            title: "Firma del contrato".to_owned(),
+            milestone_type: Some("approval".to_owned()),
+            due_date: None,
+            date_met: Some(date.to_owned()),
+        })
+        .into_iter()
+        .collect()
 }
 
 fn build_contract_period(
@@ -772,7 +875,17 @@ fn clean(value: Option<&str>) -> Option<&str> {
         !value.is_empty()
             && !matches!(
                 value.to_ascii_lowercase().as_str(),
-                "no definido" | "no adjudicado" | "no aplica" | "no disponible" | "n/a" | "na"
+                "no definido"
+                    | "no adjudicado"
+                    | "no aplica"
+                    | "no disponible"
+                    | "confidencial"
+                    | "confidential"
+                    | "n/a"
+                    | "na"
+                    | "null"
+                    | "none"
+                    | "0"
             )
     })
 }
@@ -806,17 +919,33 @@ fn is_date_only(value: &str) -> bool {
             .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
 }
 
-fn contains_process_reference(value: &str, process_id: &str, portfolio_id: Option<&str>) -> bool {
-    let mut references = value
+fn contains_process_reference(
+    value: &str,
+    process_id: &str,
+    portfolio_id: Option<&str>,
+    process_reference: Option<&str>,
+) -> bool {
+    let value = value.trim();
+    if value.is_empty() {
+        return false;
+    }
+    if value.contains(process_id)
+        || portfolio_id.is_some_and(|portfolio_id| value.contains(portfolio_id))
+        || process_reference.is_some_and(|reference| {
+            let reference = reference.trim();
+            !reference.is_empty() && value.contains(reference)
+        })
+    {
+        return true;
+    }
+
+    value
         .split(|character: char| {
             character == ',' || character == ';' || character == '|' || character.is_whitespace()
         })
         .map(str::trim)
-        .filter(|reference| !reference.is_empty());
-
-    references.clone().any(|reference| reference == process_id)
-        || portfolio_id
-            .is_some_and(|portfolio_id| references.any(|reference| reference == portfolio_id))
+        .filter(|reference| !reference.is_empty())
+        .any(|reference| reference == process_id || portfolio_id == Some(reference))
 }
 
 fn contains_any(value: &str, candidates: &[&str]) -> bool {

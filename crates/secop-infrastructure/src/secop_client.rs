@@ -200,13 +200,100 @@ impl SocrataClient {
         &self,
         process_ids: &[String],
     ) -> Result<Vec<RawSecopPaa>, SocrataClientError> {
-        self.fetch_related_rows(
+        self.fetch_related_rows_like(
             self.config.paa_dataset_id(),
             "procesos_relacionados",
             PAA_ORDER,
             process_ids,
         )
         .await
+    }
+
+    pub async fn fetch_paa_for_process_context(
+        &self,
+        process: &RawSecopProcess,
+    ) -> Result<Vec<RawSecopPaa>, SocrataClientError> {
+        let process_ids = [
+            process.id_del_proceso.as_deref(),
+            process.id_del_portafolio.as_deref(),
+            process.id_portafolio.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+        let references = [
+            process.referencia_del_proceso.as_deref(),
+            process.referencia.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+
+        let Some(nit) = process
+            .nit_entidad
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            return self
+                .fetch_paa_with_reference_fallback(&process_ids, &references)
+                .await;
+        };
+        let Some(year) = process_year(process) else {
+            return self
+                .fetch_paa_with_reference_fallback(&process_ids, &references)
+                .await;
+        };
+
+        let rows = self
+            .fetch_paa_for_context_values(nit, year, &process_ids)
+            .await?;
+        if rows.is_empty() && !references.is_empty() {
+            return self
+                .fetch_paa_for_context_values(nit, year, &references)
+                .await;
+        }
+        Ok(rows)
+    }
+
+    async fn fetch_paa_with_reference_fallback(
+        &self,
+        process_ids: &[String],
+        references: &[String],
+    ) -> Result<Vec<RawSecopPaa>, SocrataClientError> {
+        let rows = self.fetch_paa_for_processes(process_ids).await?;
+        if rows.is_empty() && !references.is_empty() {
+            return self.fetch_paa_for_processes(references).await;
+        }
+        Ok(rows)
+    }
+
+    async fn fetch_paa_for_context_values(
+        &self,
+        nit: &str,
+        year: u32,
+        values: &[String],
+    ) -> Result<Vec<RawSecopPaa>, SocrataClientError> {
+        let values = unique_non_empty(values);
+        if values.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut rows = Vec::new();
+        for chunk in values.chunks(MAX_RELATED_IDS_PER_QUERY) {
+            let where_clause = soql_paa_context_clause(nit, year, chunk);
+            rows.extend(
+                self.fetch_related_rows_with_where(
+                    self.config.paa_dataset_id(),
+                    PAA_ORDER,
+                    where_clause,
+                )
+                .await?,
+            );
+        }
+        Ok(rows)
     }
 
     pub async fn fetch_contracts_for_processes(
@@ -284,23 +371,56 @@ impl SocrataClient {
     ) -> Result<Vec<T>, SocrataClientError> {
         let ids = unique_non_empty(ids);
         let mut rows = Vec::new();
-
         for chunk in ids.chunks(MAX_RELATED_IDS_PER_QUERY) {
-            let where_clause = soql_in_clause(field, chunk);
-            let mut offset = 0_u64;
+            rows.extend(
+                self.fetch_related_rows_with_where(dataset_id, order, soql_in_clause(field, chunk))
+                    .await?,
+            );
+        }
+        Ok(rows)
+    }
 
-            loop {
-                let request =
-                    self.build_related_request(dataset_id, order, &where_clause, offset)?;
-                let page = self.send_json::<Vec<T>>(request).await?;
-                let page_len = page.len();
-                rows.extend(page);
+    async fn fetch_related_rows_like<T: DeserializeOwned>(
+        &self,
+        dataset_id: &str,
+        field: &str,
+        order: &str,
+        ids: &[String],
+    ) -> Result<Vec<T>, SocrataClientError> {
+        let ids = unique_non_empty(ids);
+        let mut rows = Vec::new();
+        for chunk in ids.chunks(MAX_RELATED_IDS_PER_QUERY) {
+            rows.extend(
+                self.fetch_related_rows_with_where(
+                    dataset_id,
+                    order,
+                    soql_like_clause(field, chunk),
+                )
+                .await?,
+            );
+        }
+        Ok(rows)
+    }
 
-                if page_len < MAX_PAGE_SIZE as usize {
-                    break;
-                }
-                offset = offset.saturating_add(page_len as u64);
+    async fn fetch_related_rows_with_where<T: DeserializeOwned>(
+        &self,
+        dataset_id: &str,
+        order: &str,
+        where_clause: String,
+    ) -> Result<Vec<T>, SocrataClientError> {
+        let mut rows = Vec::new();
+        let mut offset = 0_u64;
+
+        loop {
+            let request = self.build_related_request(dataset_id, order, &where_clause, offset)?;
+            let page = self.send_json::<Vec<T>>(request).await?;
+            let page_len = page.len();
+            rows.extend(page);
+
+            if page_len < MAX_PAGE_SIZE as usize {
+                break;
             }
+            offset = offset.saturating_add(page_len as u64);
         }
 
         Ok(rows)
@@ -411,6 +531,12 @@ impl ProcessSource for SocrataClient {
             .map_err(|error| SourceError::new(error.to_string()))
     }
 
+    async fn fetch_by_id(&self, process_id: &str) -> Result<Option<RawSecopProcess>, SourceError> {
+        self.fetch_process_by_id(process_id)
+            .await
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+
     async fn fetch_for_portfolios(
         &self,
         portfolio_ids: &[String],
@@ -452,6 +578,15 @@ impl PaaSource for SocrataClient {
         process_ids: &[String],
     ) -> Result<Vec<RawSecopPaa>, SourceError> {
         self.fetch_paa_for_processes(process_ids)
+            .await
+            .map_err(|error| SourceError::new(error.to_string()))
+    }
+
+    async fn fetch_for_process_context(
+        &self,
+        process: &RawSecopProcess,
+    ) -> Result<Vec<RawSecopPaa>, SourceError> {
+        self.fetch_paa_for_process_context(process)
             .await
             .map_err(|error| SourceError::new(error.to_string()))
     }
@@ -536,6 +671,38 @@ fn soql_in_clause(field: &str, ids: &[String]) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!("{field} in ({values})")
+}
+
+fn soql_like_clause(field: &str, ids: &[String]) -> String {
+    ids.iter()
+        .map(|value| {
+            format!(
+                "{field} like '%{}%'",
+                value.replace('\\', "\\\\").replace('\'', "''")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" OR ")
+}
+
+fn soql_paa_context_clause(nit: &str, year: u32, values: &[String]) -> String {
+    format!(
+        "{} AND annio = {year} AND ({})",
+        soql_equal("nit_entidad", nit),
+        soql_like_clause("procesos_relacionados", values),
+    )
+}
+
+fn process_year(process: &RawSecopProcess) -> Option<u32> {
+    [
+        process.fecha_de_publicacion_del.as_deref(),
+        process.fecha_de_publicacion.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|value| value.trim().get(..4))
+    .filter_map(|value| value.parse::<u32>().ok())
+    .find(|year| (1900..=2100).contains(year))
 }
 
 fn deduplicate_bids(rows: Vec<RawSecopBid>) -> Vec<RawSecopBid> {

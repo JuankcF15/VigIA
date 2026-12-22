@@ -90,6 +90,8 @@ pub struct OcdsTender {
     #[serde(rename = "tenderPeriod", skip_serializing_if = "Option::is_none")]
     pub tender_period: Option<OcdsProcurementPeriod>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub milestones: Vec<OcdsMilestone>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tenderers: Vec<OcdsSupplier>,
     #[serde(rename = "numberOfTenderers", skip_serializing_if = "Option::is_none")]
     pub number_of_tenderers: Option<u64>,
@@ -155,11 +157,28 @@ pub struct OcdsBidStatistic {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsPlanning {
-    pub budget: OcdsValue,
+    pub budget: OcdsBudget,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rationale: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<OcdsDocument>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub milestones: Vec<OcdsMilestone>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsBudget {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub amount: OcdsValue,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(rename = "projectID", skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uri: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -208,6 +227,8 @@ pub struct OcdsContract {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<OcdsValue>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub milestones: Vec<OcdsMilestone>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub amendments: Vec<OcdsAmendment>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<OcdsDocument>,
@@ -227,6 +248,8 @@ pub struct OcdsImplementation {
 pub struct OcdsMilestone {
     pub id: String,
     pub title: String,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub milestone_type: Option<String>,
     #[serde(rename = "dueDate", skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
     #[serde(rename = "dateMet", skip_serializing_if = "Option::is_none")]

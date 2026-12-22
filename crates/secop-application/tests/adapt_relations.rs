@@ -13,6 +13,8 @@ fn process() -> RawSecopProcess {
         "nit_entidad": "900123456",
         "nombre_del_procedimiento": "Compra de bienes",
         "fecha_de_publicacion_del": "2024-01-15",
+        "fecha_de_apertura_de_respuesta": "2024-01-25T10:00:00",
+        "fecha_de_apertura_efectiva": "2024-01-27T10:00:00",
         "id_adjudicacion": "AWARD-1",
         "fecha_de_adjudicacion": "2024-01-30"
     }))
@@ -95,6 +97,8 @@ fn enriches_tenderers_contract_amendments_and_documents() {
                 identificador_unico: Some("PAA-1".to_owned()),
                 procesos_relacionados: Some("P-1".to_owned()),
                 descripcion: Some("Compra planeada".to_owned()),
+                fecha_esperada_de_inicio: Some("2024-02-15".to_owned()),
+                fecha_esperada_de_recepcion: Some("2024-12-15".to_owned()),
                 valor_total_esperado: Some(1200.0),
                 version_del_paa: Some(2.0),
                 ..Default::default()
@@ -140,6 +144,15 @@ fn enriches_tenderers_contract_amendments_and_documents() {
     );
     assert_eq!(release.bids.as_ref().unwrap().statistics.len(), 2);
     assert_eq!(release.tender.tenderers.len(), 1);
+    assert_eq!(release.tender.milestones.len(), 1);
+    assert_eq!(
+        release.tender.milestones[0].milestone_type.as_deref(),
+        Some("assessment")
+    );
+    assert_eq!(
+        release.tender.milestones[0].date_met.as_deref(),
+        Some("2024-01-27T10:00:00Z")
+    );
     assert_eq!(release.contracts.len(), 1);
     assert_eq!(release.awards.len(), 1);
     assert_eq!(release.awards[0].id, "AWARD-1");
@@ -152,13 +165,42 @@ fn enriches_tenderers_contract_amendments_and_documents() {
     );
     assert_eq!(
         release.tag,
-        vec!["tender", "award", "contract", "implementation"]
+        vec!["planning", "tender", "award", "contract", "implementation"]
     );
     assert_eq!(release.contracts[0].amendments.len(), 1);
-    assert_eq!(release.planning.as_ref().unwrap().budget.amount, 1200.0);
+    assert_eq!(release.contracts[0].milestones.len(), 1);
+    assert_eq!(
+        release.contracts[0].milestones[0].milestone_type.as_deref(),
+        Some("approval")
+    );
+    assert_eq!(
+        release.planning.as_ref().unwrap().budget.amount.amount,
+        1200.0
+    );
+    assert_eq!(
+        release.planning.as_ref().unwrap().budget.id.as_deref(),
+        Some("PAA-1")
+    );
+    assert_eq!(
+        release
+            .planning
+            .as_ref()
+            .unwrap()
+            .budget
+            .description
+            .as_deref(),
+        Some("Compra planeada")
+    );
     assert_eq!(
         release.planning.as_ref().unwrap().rationale.as_deref(),
         Some("Compra planeada")
+    );
+    assert_eq!(release.planning.as_ref().unwrap().milestones.len(), 2);
+    assert_eq!(
+        release.planning.as_ref().unwrap().milestones[0]
+            .milestone_type
+            .as_deref(),
+        Some("preProcurement")
     );
     assert_eq!(
         release.contracts[0]
@@ -168,6 +210,16 @@ fn enriches_tenderers_contract_amendments_and_documents() {
             .milestones
             .len(),
         1
+    );
+    assert_eq!(
+        release.contracts[0]
+            .implementation
+            .as_ref()
+            .unwrap()
+            .milestones[0]
+            .milestone_type
+            .as_deref(),
+        Some("delivery")
     );
     assert_eq!(release.contracts[0].documents.len(), 0);
     assert_eq!(
@@ -247,6 +299,8 @@ fn resolves_a_newer_award_from_a_related_portfolio_process() {
             contracts: vec![RawSecopContract {
                 id_contrato: Some("C-RELATED".to_owned()),
                 proceso_de_compra: Some("PORT-STALE".to_owned()),
+                proveedor_adjudicado: Some("Proveedor relacionado".to_owned()),
+                documento_proveedor: Some("900000004".to_owned()),
                 ..Default::default()
             }],
             related_processes: vec![related_process],

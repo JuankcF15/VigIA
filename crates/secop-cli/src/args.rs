@@ -3,10 +3,48 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 
 #[derive(Debug, PartialEq, Eq)]
+pub struct ImportByCodeOptions {
+    pub code: String,
+    pub output: PathBuf,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct ImportOptions {
     pub offset: u64,
     pub limit: Option<u32>,
     pub output: PathBuf,
+}
+
+pub fn parse_import_by_code_options(
+    mut arguments: impl Iterator<Item = String>,
+) -> Result<ImportByCodeOptions> {
+    let mut code = None;
+    let mut output = PathBuf::from("data/normalized/secop-process.json");
+
+    while let Some(option) = arguments.next() {
+        match option.as_str() {
+            "--code" => {
+                let value = arguments
+                    .next()
+                    .context("--code requires a process identifier")?;
+                if value.trim().is_empty() {
+                    bail!("--code cannot be empty");
+                }
+                code = Some(value);
+            }
+            "--output" => {
+                let value = arguments.next().context("--output requires a file path")?;
+                if value.trim().is_empty() {
+                    bail!("--output cannot be empty");
+                }
+                output = PathBuf::from(value);
+            }
+            _ => bail!("unexpected option: {option}"),
+        }
+    }
+
+    let code = code.context("--code is required")?;
+    Ok(ImportByCodeOptions { code, output })
 }
 
 pub fn parse_import_options(mut arguments: impl Iterator<Item = String>) -> Result<ImportOptions> {

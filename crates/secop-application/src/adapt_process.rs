@@ -1,7 +1,7 @@
 use secop_domain::{
-    OcdsAward, OcdsBuyer, OcdsClassification, OcdsDocument, OcdsIdentifier, OcdsItem, OcdsParty,
-    OcdsPlanning, OcdsProcurementPeriod, OcdsRelease, OcdsSupplier, OcdsTender, OcdsValue,
-    RawSecopProcess,
+    OcdsAward, OcdsBudget, OcdsBuyer, OcdsClassification, OcdsDocument, OcdsIdentifier, OcdsItem,
+    OcdsMilestone, OcdsParty, OcdsPlanning, OcdsProcurementPeriod, OcdsRelease, OcdsSupplier,
+    OcdsTender, OcdsValue, RawSecopProcess,
 };
 use thiserror::Error;
 
@@ -140,25 +140,37 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
         .map(|date| normalize_date(&date, "fecha_de_recepcion_de"))
         .transpose()?
         .map(|end_date| OcdsProcurementPeriod { end_date }),
+        milestones: build_tender_milestones(input)?,
         tenderers: Vec::new(),
         number_of_tenderers: input.number_of_tenderers.or(input.numero_de_oferentes),
         documents: build_documents(input, &process_id),
     };
 
     let planning = optional_amount(input).map(|amount| OcdsPlanning {
-        budget: cop_value(amount),
+        budget: OcdsBudget {
+            id: None,
+            description: None,
+            amount: cop_value(amount),
+            project: None,
+            project_id: None,
+            uri: None,
+        },
         rationale: None,
         documents: Vec::new(),
+        milestones: Vec::new(),
     });
 
     Ok(OcdsRelease {
         ocid,
         id: release_id,
         date: published_date,
-        tag: release_tags(input_has_any(&[
-            input.id_adjudicacion.clone(),
-            input.id_de_adjudicacion.clone(),
-        ])),
+        tag: release_tags(
+            planning.is_some(),
+            input_has_any(&[
+                input.id_adjudicacion.clone(),
+                input.id_de_adjudicacion.clone(),
+            ]),
+        ),
         initiation_type: "tender".to_owned(),
         language: "es".to_owned(),
         parties,
@@ -256,6 +268,27 @@ fn build_documents(input: &RawSecopProcess, process_id: &str) -> Vec<OcdsDocumen
     .collect()
 }
 
+fn build_tender_milestones(input: &RawSecopProcess) -> Result<Vec<OcdsMilestone>, AdapterError> {
+    let due_date = optional_text(&[input.fecha_de_apertura_de_respuesta.clone()])
+        .map(|date| normalize_date(&date, "fecha_de_apertura_de_respuesta"))
+        .transpose()?;
+    let date_met = optional_text(&[input.fecha_de_apertura_efectiva.clone()])
+        .map(|date| normalize_date(&date, "fecha_de_apertura_efectiva"))
+        .transpose()?;
+
+    if due_date.is_none() && date_met.is_none() {
+        return Ok(Vec::new());
+    }
+
+    Ok(vec![OcdsMilestone {
+        id: "tender-response-opening".to_owned(),
+        title: "Apertura de respuestas".to_owned(),
+        milestone_type: Some("assessment".to_owned()),
+        due_date,
+        date_met,
+    }])
+}
+
 fn snapshot_release_id(process_id: &str) -> String {
     format!("secop-{process_id}-snapshot")
 }
@@ -320,7 +353,17 @@ fn optional_amount(input: &RawSecopProcess) -> Option<f64> {
 fn is_placeholder(value: &str) -> bool {
     matches!(
         value.trim().to_lowercase().as_str(),
-        "no definido" | "no adjudicado" | "no aplica" | "no disponible" | "n/a" | "na"
+        "no definido"
+            | "no adjudicado"
+            | "no aplica"
+            | "no disponible"
+            | "confidencial"
+            | "confidential"
+            | "n/a"
+            | "na"
+            | "null"
+            | "none"
+            | "0"
     )
 }
 
@@ -354,8 +397,12 @@ fn input_has_any(values: &[Option<String>]) -> bool {
     optional_text(values).is_some()
 }
 
-fn release_tags(has_award: bool) -> Vec<String> {
-    let mut tags = vec!["tender".to_owned()];
+fn release_tags(has_planning: bool, has_award: bool) -> Vec<String> {
+    let mut tags = Vec::new();
+    if has_planning {
+        tags.push("planning".to_owned());
+    }
+    tags.push("tender".to_owned());
     if has_award {
         tags.push("award".to_owned());
     }

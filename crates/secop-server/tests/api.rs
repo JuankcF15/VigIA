@@ -120,7 +120,8 @@ async fn import_endpoint_imports_one_process_by_id_with_relations() {
         .mock("GET", "/resource/9sue-ezhx.json")
         .match_query(Matcher::UrlEncoded(
             "$where".into(),
-            "procesos_relacionados in ('P-1')".into(),
+            "nit_entidad = '900123456' AND annio = 2026 AND (procesos_relacionados like '%P-1%')"
+                .into(),
         ))
         .with_status(200)
         .with_body("[]")

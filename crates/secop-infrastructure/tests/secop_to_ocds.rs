@@ -33,7 +33,7 @@ fn maps_a_secop_process_to_an_ocds_release() {
     assert_eq!(release.ocid, "ocds-k50g02-CO1.BDOS.530647");
     assert_eq!(release.id, "secop-CO1.REQ.530647-snapshot");
     assert_eq!(release.buyer.id, "CO-NIT-800215807");
-    assert_eq!(release.tag, vec!["tender", "award"]);
+    assert_eq!(release.tag, vec!["planning", "tender", "award"]);
     assert_eq!(release.tender.id, "CO1.REQ.530647");
     assert_eq!(release.tender.procurement_method.as_deref(), Some("open"));
     assert_eq!(
@@ -110,7 +110,7 @@ fn adapts_current_socrata_shapes_without_creating_false_awards() {
         "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.9851252"
     );
     assert!(release.awards.is_empty());
-    assert_eq!(release.tag, vec!["tender"]);
+    assert_eq!(release.tag, vec!["planning", "tender"]);
     assert_eq!(release.parties.len(), 1);
 }
 
