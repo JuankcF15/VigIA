@@ -7,7 +7,10 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use secop_application::{ProcessImport, import_process_rows_with_relations};
+use secop_application::{
+    ImportReceipt, ImportRepository, ProcessImport, StorageError,
+    import_process_rows_with_relations,
+};
 use secop_domain::{OcdsPackage, RawSecopProcess};
 use secop_infrastructure::secop_client::{SocrataClient, SocrataClientError};
 use serde::{Deserialize, Serialize};
@@ -19,6 +22,7 @@ const API_MAX_LIMIT: u32 = 1_000;
 #[derive(Clone)]
 pub struct AppState {
     pub client: Arc<SocrataClient>,
+    pub repository: Option<Arc<dyn ImportRepository>>,
     import_limit: Arc<Semaphore>,
 }
 
@@ -26,6 +30,15 @@ impl AppState {
     pub fn new(client: SocrataClient) -> Self {
         Self {
             client: Arc::new(client),
+            repository: None,
+            import_limit: Arc::new(Semaphore::new(4)),
+        }
+    }
+
+    pub fn with_repository(client: SocrataClient, repository: Arc<dyn ImportRepository>) -> Self {
+        Self {
+            client: Arc::new(client),
+            repository: Some(repository),
             import_limit: Arc::new(Semaphore::new(4)),
         }
     }
@@ -74,6 +87,7 @@ pub struct ImportData {
     pub package: OcdsPackage,
     pub imported_rows: usize,
     pub rejections: Vec<secop_application::import_processes::RejectedProcess>,
+    pub persistence: Option<ImportReceipt>,
 }
 
 #[derive(Debug)]
@@ -82,6 +96,7 @@ enum ApiError {
     NotFound(&'static str),
     Upstream(SocrataClientError),
     Import(anyhow::Error),
+    Persistence(StorageError),
 }
 
 #[derive(Debug, Serialize)]
@@ -129,6 +144,16 @@ impl IntoResponse for ApiError {
                     ErrorDetail {
                         code: "import_error",
                         message: "no fue posible importar el proceso",
+                    },
+                )
+            }
+            Self::Persistence(error) => {
+                error!(error = %error, "SECOP import persistence failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    ErrorDetail {
+                        code: "persistence_error",
+                        message: "no fue posible guardar la importación",
                     },
                 )
             }
@@ -226,16 +251,26 @@ async fn import_process(
     let import = import_process_rows_with_relations(&*state.client, vec![process])
         .await
         .map_err(ApiError::Import)?;
-    let data = import_data(import);
+    let persistence = match state.repository.as_ref() {
+        Some(repository) => Some(
+            repository
+                .persist_import(&import)
+                .await
+                .map_err(ApiError::Persistence)?,
+        ),
+        None => None,
+    };
+    let data = import_data(import, persistence);
 
     Ok(Json(ApiResponse { data, meta: None }))
 }
 
-fn import_data(import: ProcessImport) -> ImportData {
+fn import_data(import: ProcessImport, persistence: Option<ImportReceipt>) -> ImportData {
     ImportData {
         package: import.package,
         imported_rows: import.imported_rows,
         rejections: import.rejections,
+        persistence,
     }
 }
 

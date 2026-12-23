@@ -11,7 +11,7 @@ use secop_domain::{
 use crate::adapt_process::{AdapterError, adapt_process};
 use crate::quality::QualityEngine;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ProcessRelations {
     pub tenderers: Vec<RawSecopTenderer>,
     pub bids: Vec<RawSecopBid>,

@@ -1,12 +1,15 @@
 use std::path::Path;
 
 use async_trait::async_trait;
+use serde::Serialize;
 
 use secop_domain::{
     OcdsPackage, RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument,
     RawSecopExecution, RawSecopPaa, RawSecopProcess, RawSecopTenderer,
 };
 use thiserror::Error;
+
+use crate::import_processes::ProcessImport;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 #[error("process source failed: {message}")]
@@ -156,4 +159,19 @@ pub trait DocumentSource {
 
 pub trait PackageWriter {
     fn write(&self, package: &OcdsPackage, path: &Path) -> Result<(), StorageError>;
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportReceipt {
+    pub import_id: i64,
+    pub status: String,
+    pub raw_records: usize,
+    pub release_count: usize,
+    pub quality_report_count: usize,
+    pub rejection_count: usize,
+}
+
+#[async_trait]
+pub trait ImportRepository: Send + Sync {
+    async fn persist_import(&self, import: &ProcessImport) -> Result<ImportReceipt, StorageError>;
 }

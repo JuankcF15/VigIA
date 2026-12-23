@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::deserializers::{deserialize_optional_number, deserialize_optional_text};
@@ -87,4 +89,6 @@ pub struct RawSecopContract {
     pub objeto_del_contrato: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub ultima_actualizacion: Option<String>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }

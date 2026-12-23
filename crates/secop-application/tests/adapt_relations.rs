@@ -32,12 +32,14 @@ fn enriches_tenderers_contract_amendments_and_documents() {
                     proveedor: Some("Proveedor Uno".to_owned()),
                     nit_proveedor: Some("900000001".to_owned()),
                     codigo_proveedor: Some("SUP-1".to_owned()),
+                    ..Default::default()
                 },
                 RawSecopTenderer {
                     id_procedimiento: Some("P-1".to_owned()),
                     proveedor: Some("Proveedor Uno".to_owned()),
                     nit_proveedor: Some("900000001".to_owned()),
                     codigo_proveedor: Some("SUP-1".to_owned()),
+                    ..Default::default()
                 },
             ],
             bids: vec![

@@ -43,6 +43,12 @@ pub struct ImportTimings {
     pub total_us: u64,
 }
 
+#[derive(Debug, Clone)]
+pub struct RawImportData {
+    pub processes: Vec<RawSecopProcess>,
+    pub relations: ProcessRelations,
+}
+
 #[derive(Debug)]
 pub struct ProcessImport {
     pub package: OcdsPackage,
@@ -50,6 +56,7 @@ pub struct ProcessImport {
     pub imported_rows: usize,
     pub quality_reports: Vec<QualityReport>,
     pub quarantine: Vec<QualityRecord>,
+    pub raw: RawImportData,
     pub timings: ImportTimings,
 }
 
@@ -368,6 +375,10 @@ pub fn build_process_package_with_relations(
         imported_rows,
         quality_reports,
         quarantine,
+        raw: RawImportData {
+            processes: rows.to_vec(),
+            relations: relations.clone(),
+        },
         timings: ImportTimings {
             quality_us,
             adaptation_us,

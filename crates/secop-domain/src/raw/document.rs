@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::deserializers::{deserialize_optional_number, deserialize_optional_text};
@@ -27,4 +29,6 @@ pub struct RawSecopDocument {
     pub nit_entidad: Option<String>,
     #[serde(default)]
     pub url_descarga_documento: Option<RawSecopUrl>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }

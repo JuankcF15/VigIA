@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::deserializers::{deserialize_optional_number, deserialize_optional_text};
@@ -32,4 +34,6 @@ pub struct RawSecopAmendment {
     pub fecha_version: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub estado_modificacion: Option<String>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }

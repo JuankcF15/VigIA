@@ -2,11 +2,12 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use secop_application::{
-    ProcessImport, import_process_by_code_with_relations, import_process_page,
+    ImportRepository, ProcessImport, import_process_by_code_with_relations, import_process_page,
     import_process_page_with_relations, write_process_package,
 };
 use secop_cli::args::{parse_import_by_code_options, parse_import_options, parse_limit};
 use secop_infrastructure::files::FilePackageWriter;
+use secop_infrastructure::postgres::PostgresRepository;
 use secop_infrastructure::secop_client::SocrataClient;
 use secop_infrastructure::socrata_config::SocrataConfig;
 
@@ -74,7 +75,10 @@ async fn import_processes(arguments: impl Iterator<Item = String>, enriched: boo
         import_process_page(&client, options.offset, limit).await
     }
     .context("failed to build OCDS process package")?;
-    persist_import(import, options.output)
+    let repository = PostgresRepository::from_env()
+        .await
+        .context("failed to connect to PostgreSQL; set DATABASE_URL")?;
+    persist_import(import, options.output, &repository).await
 }
 
 async fn import_process_by_code(arguments: impl Iterator<Item = String>) -> Result<()> {
@@ -84,10 +88,21 @@ async fn import_process_by_code(arguments: impl Iterator<Item = String>) -> Resu
     let import = import_process_by_code_with_relations(&client, &options.code)
         .await
         .context("failed to build OCDS process package by code")?;
-    persist_import(import, options.output)
+    let repository = PostgresRepository::from_env()
+        .await
+        .context("failed to connect to PostgreSQL; set DATABASE_URL")?;
+    persist_import(import, options.output, &repository).await
 }
 
-fn persist_import(import: ProcessImport, output: std::path::PathBuf) -> Result<()> {
+async fn persist_import(
+    import: ProcessImport,
+    output: std::path::PathBuf,
+    repository: &PostgresRepository,
+) -> Result<()> {
+    let database = repository
+        .persist_import(&import)
+        .await
+        .context("failed to persist import in PostgreSQL")?;
     let imported_rows = import.imported_rows;
     let rejected_rows = import.rejections.len();
     let mut timings = import.timings.clone();
@@ -129,6 +144,7 @@ fn persist_import(import: ProcessImport, output: std::path::PathBuf) -> Result<(
         "{}",
         serde_json::json!({
             "output": output,
+            "database": database,
             "imported_rows": imported_rows,
             "rejected_rows": rejected_rows,
             "rejection_report": rejection_path,

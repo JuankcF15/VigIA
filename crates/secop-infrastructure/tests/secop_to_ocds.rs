@@ -164,6 +164,17 @@ fn accepts_string_amounts_and_uses_the_process_id_when_portfolio_id_is_absent() 
 }
 
 #[test]
+fn preserves_unknown_source_fields_in_the_raw_model() {
+    let process: RawSecopProcess = serde_json::from_value(json!({
+        "id_del_proceso": "P-RAW",
+        "campo_publicado_nuevo": "se conserva",
+    }))
+    .expect("process should be valid");
+
+    assert_eq!(process.extra["campo_publicado_nuevo"], "se conserva");
+}
+
+#[test]
 fn serializes_an_ocds_release_without_a_package_wrapper() {
     let process = process(json!({
         "id_del_proceso": "P-3",

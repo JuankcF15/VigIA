@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::deserializers::{
@@ -107,4 +109,6 @@ pub struct RawSecopProcess {
     pub number_of_tenderers: Option<u64>,
     #[serde(default, deserialize_with = "deserialize_optional_u64")]
     pub numero_de_oferentes: Option<u64>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::deserializers::{deserialize_optional_number, deserialize_optional_text};
@@ -37,4 +39,6 @@ pub struct RawSecopPaa {
     pub fecha_version: Option<String>,
     #[serde(default)]
     pub url_proceso: Option<RawSecopUrl>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }

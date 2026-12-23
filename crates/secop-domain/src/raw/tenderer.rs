@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::deserializers::deserialize_optional_text;
@@ -12,4 +14,6 @@ pub struct RawSecopTenderer {
     pub nit_proveedor: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub codigo_proveedor: Option<String>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }

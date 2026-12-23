@@ -40,6 +40,7 @@ fn combines_valid_rows_and_reports_rejected_rows() {
     assert_eq!(import.package.releases[0].id, "secop-P-1-snapshot");
     assert_eq!(import.rejections.len(), 1);
     assert_eq!(import.rejections[0].row_index, 1);
+    assert_eq!(import.raw.processes.len(), 2);
 }
 
 struct FakeSource {
