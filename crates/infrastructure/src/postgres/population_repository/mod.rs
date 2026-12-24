@@ -1,11 +1,13 @@
-use application::StorageError;
+use application::{PopulationRepository, StorageError};
+use async_trait::async_trait;
 use serde_json::Value;
 use sqlx::Row;
 
 use crate::postgres::{PostgresRepository, SOURCE};
 
-impl PostgresRepository {
-    pub async fn upsert_population(
+#[async_trait]
+impl PopulationRepository for PostgresRepository {
+    async fn upsert_population(
         &self,
         name: &str,
         version: &str,
@@ -43,7 +45,7 @@ impl PostgresRepository {
             .map_err(|error| StorageError::new(format!("failed to read population id: {error}")))
     }
 
-    pub async fn upsert_population_member(
+    async fn upsert_population_member(
         &self,
         population_id: i64,
         process_id: &str,

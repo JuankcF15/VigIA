@@ -1,8 +1,8 @@
 use domain::{OcdsPackage, RawSecopProcess};
 use serde::Serialize;
 
-use crate::adapt_relations::ProcessRelations;
-use crate::quality::{QualityRecord, QualityReport};
+use super::adaptation::relations::ProcessRelations;
+use super::quality::{QualityRecord, QualityReport};
 
 #[derive(Debug, Serialize)]
 pub struct RejectedProcess {

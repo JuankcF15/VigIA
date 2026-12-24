@@ -2,8 +2,8 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use application::{
-    ImportRepository, ProcessImport, import_process_by_code_with_relations, import_process_page,
-    import_process_page_with_relations, write_process_package,
+    PersistedImport, import_and_persist_page, import_and_persist_page_with_relations,
+    import_and_persist_process_by_code_with_relations, write_process_package,
 };
 use cli::args::{parse_import_by_code_options, parse_import_options, parse_limit};
 use infrastructure::files::FilePackageWriter;
@@ -69,40 +69,37 @@ async fn import_processes(arguments: impl Iterator<Item = String>, enriched: boo
     let config = SocrataConfig::from_env().context("failed to load Socrata configuration")?;
     let limit = options.limit.unwrap_or(config.page_size());
     let client = SocrataClient::new(config).context("failed to create Socrata client")?;
-    let import = if enriched {
-        import_process_page_with_relations(&client, options.offset, limit).await
-    } else {
-        import_process_page(&client, options.offset, limit).await
-    }
-    .context("failed to build OCDS process package")?;
     let repository = PostgresRepository::from_env()
         .await
         .context("failed to connect to PostgreSQL; set DATABASE_URL")?;
-    persist_import(import, options.output, &repository).await
+    let persisted = if enriched {
+        import_and_persist_page_with_relations(&client, &repository, options.offset, limit).await
+    } else {
+        import_and_persist_page(&client, &repository, options.offset, limit).await
+    }
+    .context("failed to import and persist OCDS process package")?;
+
+    write_import_outputs(persisted, options.output)
 }
 
 async fn import_process_by_code(arguments: impl Iterator<Item = String>) -> Result<()> {
     let options = parse_import_by_code_options(arguments)?;
     let config = SocrataConfig::from_env().context("failed to load Socrata configuration")?;
     let client = SocrataClient::new(config).context("failed to create Socrata client")?;
-    let import = import_process_by_code_with_relations(&client, &options.code)
-        .await
-        .context("failed to build OCDS process package by code")?;
     let repository = PostgresRepository::from_env()
         .await
         .context("failed to connect to PostgreSQL; set DATABASE_URL")?;
-    persist_import(import, options.output, &repository).await
+    let persisted =
+        import_and_persist_process_by_code_with_relations(&client, &repository, &options.code)
+            .await
+            .context("failed to import and persist OCDS process package by code")?;
+
+    write_import_outputs(persisted, options.output)
 }
 
-async fn persist_import(
-    import: ProcessImport,
-    output: std::path::PathBuf,
-    repository: &PostgresRepository,
-) -> Result<()> {
-    let database = repository
-        .persist_import(&import)
-        .await
-        .context("failed to persist import in PostgreSQL")?;
+fn write_import_outputs(persisted: PersistedImport, output: std::path::PathBuf) -> Result<()> {
+    let PersistedImport { import, receipt } = persisted;
+    let database = receipt;
     let imported_rows = import.imported_rows;
     let rejected_rows = import.rejections.len();
     let mut timings = import.timings.clone();

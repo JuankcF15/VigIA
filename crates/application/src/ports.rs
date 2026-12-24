@@ -2,6 +2,7 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use serde::Serialize;
+use serde_json::Value;
 
 use domain::{
     OcdsPackage, RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument,
@@ -185,4 +186,96 @@ pub struct ImportReceipt {
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
     async fn persist_import(&self, import: &ProcessImport) -> Result<ImportReceipt, StorageError>;
+}
+
+#[async_trait]
+pub trait PopulationRepository: Send + Sync {
+    async fn upsert_population(
+        &self,
+        name: &str,
+        version: &str,
+        description: Option<&str>,
+        criteria: Value,
+        valid_from: Option<&str>,
+        valid_to: Option<&str>,
+    ) -> Result<i64, StorageError>;
+
+    async fn upsert_population_member(
+        &self,
+        population_id: i64,
+        process_id: &str,
+        inclusion_status: &str,
+        modality_raw: Option<&str>,
+        modality_normalized: Option<&str>,
+        subtype: Option<&str>,
+        publication_date: Option<&str>,
+        quality_status: Option<&str>,
+        reason: Option<&str>,
+        metadata: Value,
+    ) -> Result<(), StorageError>;
+}
+
+#[async_trait]
+pub trait AnalysisRepository: Send + Sync {
+    async fn upsert_indicator_definition(
+        &self,
+        indicator_id: &str,
+        version: &str,
+        name: &str,
+        origin: &str,
+        ocp_reference: Option<&str>,
+        priority: Option<&str>,
+        scope: &str,
+        unit: &str,
+        stage: &str,
+        formula: Option<&str>,
+        data_requirements: Value,
+        dependencies: Value,
+        status: &str,
+    ) -> Result<(), StorageError>;
+
+    async fn create_analysis_run(
+        &self,
+        ocid: Option<&str>,
+        release_id: Option<&str>,
+        engine: &str,
+        engine_version: Option<&str>,
+        status: &str,
+        parameters: Value,
+        import_run_id: Option<i64>,
+        population_id: Option<i64>,
+        data_snapshot_hash: Option<&str>,
+        code_version: Option<&str>,
+        configuration_hash: Option<&str>,
+    ) -> Result<i64, StorageError>;
+
+    async fn persist_indicator_result(
+        &self,
+        analysis_run_id: i64,
+        indicator_id: &str,
+        indicator_version: Option<&str>,
+        status: &str,
+        unit_key: Option<&str>,
+        formula_version: Option<&str>,
+        source_process_id: Option<&str>,
+        source_contract_id: Option<&str>,
+        denominator: Option<f64>,
+        comparison_group: Value,
+        inputs: Value,
+        threshold: Value,
+        result: Value,
+        limitations: Value,
+        population_id: Option<i64>,
+    ) -> Result<i64, StorageError>;
+
+    async fn persist_evidence_citation(
+        &self,
+        indicator_result_id: i64,
+        document_source: Option<&str>,
+        document_id: Option<&str>,
+        page_start: Option<i32>,
+        page_end: Option<i32>,
+        fragment: Option<&str>,
+        citation: Value,
+    ) -> Result<(), StorageError>;
 }

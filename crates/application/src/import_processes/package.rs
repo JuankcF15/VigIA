@@ -3,10 +3,9 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use domain::{OcdsPackage, OcdsPublisher, RawSecopProcess};
 
-use crate::adapt_relations::{ProcessRelations, adapt_process_with_relations};
-use crate::quality::QualityEngine;
-
-use super::quality::quality_error_for_row;
+use super::adaptation::relations::{ProcessRelations, adapt_process_with_relations};
+use super::quality::QualityEngine;
+use super::quality_helpers::quality_error_for_row;
 use super::types::{ImportTimings, ProcessImport, RawImportData, RejectedProcess, elapsed_us};
 
 const BIDS_EXTENSION_URL: &str = "https://raw.githubusercontent.com/open-contracting-extensions/ocds_bid_extension/v1.1.5/extension.json";

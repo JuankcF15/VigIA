@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use application::{
-    ImportReceipt, ImportRepository, ProcessImport, StorageError,
-    import_process_rows_with_relations,
+    ImportPersistenceError, ImportReceipt, ImportRepository, ProcessImport, StorageError,
+    import_and_persist_rows_with_relations, import_process_rows_with_relations,
 };
 use axum::{
     Json, Router,
@@ -248,21 +248,34 @@ async fn import_process(
         .await
         .map_err(ApiError::Upstream)?
         .ok_or(ApiError::NotFound("el proceso no existe"))?;
-    let import = import_process_rows_with_relations(&*state.client, vec![process])
-        .await
-        .map_err(ApiError::Import)?;
-    let persistence = match state.repository.as_ref() {
-        Some(repository) => Some(
-            repository
-                .persist_import(&import)
+    let (import, persistence) = match state.repository.as_ref() {
+        Some(repository) => {
+            let persisted = import_and_persist_rows_with_relations(
+                &*state.client,
+                vec![process],
+                repository.as_ref(),
+            )
+            .await
+            .map_err(map_import_persistence_error)?;
+            (persisted.import, Some(persisted.receipt))
+        }
+        None => {
+            let import = import_process_rows_with_relations(&*state.client, vec![process])
                 .await
-                .map_err(ApiError::Persistence)?,
-        ),
-        None => None,
+                .map_err(ApiError::Import)?;
+            (import, None)
+        }
     };
     let data = import_data(import, persistence);
 
     Ok(Json(ApiResponse { data, meta: None }))
+}
+
+fn map_import_persistence_error(error: ImportPersistenceError) -> ApiError {
+    match error {
+        ImportPersistenceError::Import(error) => ApiError::Import(error),
+        ImportPersistenceError::Persistence(error) => ApiError::Persistence(error),
+    }
 }
 
 fn import_data(import: ProcessImport, persistence: Option<ImportReceipt>) -> ImportData {

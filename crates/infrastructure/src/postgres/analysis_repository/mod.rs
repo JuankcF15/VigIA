@@ -1,11 +1,13 @@
-use application::StorageError;
+use application::{AnalysisRepository, StorageError};
+use async_trait::async_trait;
 use serde_json::Value;
 use sqlx::Row;
 
 use crate::postgres::{PostgresRepository, SOURCE};
 
-impl PostgresRepository {
-    pub async fn upsert_indicator_definition(
+#[async_trait]
+impl AnalysisRepository for PostgresRepository {
+    async fn upsert_indicator_definition(
         &self,
         indicator_id: &str,
         version: &str,
@@ -63,7 +65,7 @@ impl PostgresRepository {
         Ok(())
     }
 
-    pub async fn create_analysis_run(
+    async fn create_analysis_run(
         &self,
         ocid: Option<&str>,
         release_id: Option<&str>,
@@ -105,7 +107,7 @@ impl PostgresRepository {
             .map_err(|error| StorageError::new(format!("failed to read analysis run id: {error}")))
     }
 
-    pub async fn persist_indicator_result(
+    async fn persist_indicator_result(
         &self,
         analysis_run_id: i64,
         indicator_id: &str,
@@ -158,7 +160,7 @@ impl PostgresRepository {
         })
     }
 
-    pub async fn persist_evidence_citation(
+    async fn persist_evidence_citation(
         &self,
         indicator_result_id: i64,
         document_source: Option<&str>,
