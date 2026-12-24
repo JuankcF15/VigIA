@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/secop-domain",
-    "crates/secop-application",
-    "crates/secop-indicators",
-    "crates/secop-infrastructure",
-    "crates/secop-cli",
-    "crates/secop-server",
+    "crates/domain",
+    "crates/application",
+    "crates/indicators",
+    "crates/infrastructure",
+    "crates/cli",
+    "crates/server",
 ]

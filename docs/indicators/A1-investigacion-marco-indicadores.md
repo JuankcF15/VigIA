@@ -28,13 +28,11 @@ Se incorporan los 73 indicadores OCP 2024 en `A1.2-catalogo-candidato.csv`. Cada
 
 ### 2.3 A1.3 — Priorización
 
-Para el alcance inicial se priorizan 12 indicadores estructurados y 10 indicadores documentales. La prioridad se basa en cinco criterios: pertinencia, disponibilidad de datos, correspondencia con la etapa, explicabilidad y existencia de evidencia verificable.
+La priorización de este documento es el resultado de investigación inicial. La decisión de implementación vigente se mantiene en `A1.3-catalogo-priorizado.csv` y en `A1.3-revision-datos-y-dependencias.md`, donde el núcleo se limita a procesos de licitación pública y separa indicadores estructurados, documentales y extensiones futuras.
 
-**Prioridad P1 — estructurados:** R013, R016, R018, R019, R026, R031, R049, R052, R054, R055, R059 y R060.
+Los indicadores que dependen de contratación directa o de una población multimodal —por ejemplo R013, R049, R054 y R055— no deben mezclarse automáticamente con la población principal de licitación pública. R052 queda reservado para análisis longitudinal y multimodal. Las etiquetas `ocp_direct`, `ocp_derived`, `secop_vigia_extension` y `base_metric` distinguen lo que proviene directamente de OCP de lo que es una extensión metodológica de VigIA.
 
-**Prioridad P1 — documentales asistidos por IA:** R001, R004, R005, R006, R007, R010, R020, R021, R037 y R056.
-
-No se recomienda comenzar por indicadores que exigen ofertas individuales, beneficiarios finales o subcontratación completa, porque esos datos no aparecen de forma consistente en las consultas estructuradas verificadas.
+Los indicadores que exigen ofertas individuales, beneficiarios finales, pagos, subcontratación completa u OCR no se consideran resueltos solo porque el campo exista en OCDS. Requieren cobertura medida, reglas de calidad, evidencia reproducible y una política explícita de `not_evaluable`.
 
 ## 3. Fuentes y evidencia consultada
 
@@ -150,3 +148,4 @@ El pipeline documental debe admitir PDF con texto, PDF escaneado/OCR, formatos n
 3. Definir si el prototipo usará Croma como fuente de consulta o datos.gov.co como fuente reproducible principal; Croma requiere API key y tiene coste por endpoint documental/live.
 4. Validar una muestra manual de procesos para estimar cobertura real de documentos, ofertas individuales, fechas y adendas.
 5. No implementar un puntaje compuesto hasta que cada indicador tenga definición de denominador, umbral y tratamiento de `not_evaluable`.
+6. Evaluar Cardinal como motor complementario para indicadores OCP compatibles, sin delegarle la calidad SECOP, la selección de población ni la persistencia de evidencia.
