@@ -1,11 +1,11 @@
 use application::{
     AmendmentSource, BidSource, ContractSource, DocumentSource, ExecutionSource, PaaSource,
-    ProcessSource, SourceError, TendererSource,
+    PaymentSource, ProcessSource, SourceError, TendererSource,
 };
 use async_trait::async_trait;
 use domain::{
     RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument, RawSecopExecution,
-    RawSecopPaa, RawSecopProcess, RawSecopTenderer,
+    RawSecopPaa, RawSecopPayment, RawSecopProcess, RawSecopTenderer,
 };
 
 use super::{SocrataClient, source_error};
@@ -57,6 +57,18 @@ impl ExecutionSource for SocrataClient {
         contract_ids: &[String],
     ) -> Result<Vec<RawSecopExecution>, SourceError> {
         self.fetch_execution_for_contracts(contract_ids)
+            .await
+            .map_err(source_error)
+    }
+}
+
+#[async_trait]
+impl PaymentSource for SocrataClient {
+    async fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopPayment>, SourceError> {
+        self.fetch_payments_for_contracts(contract_ids)
             .await
             .map_err(source_error)
     }

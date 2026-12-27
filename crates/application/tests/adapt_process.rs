@@ -21,6 +21,7 @@ fn adapts_a_base_secop_process_to_an_ocds_release() {
         "codigo_de_categoria_principal": "81101500",
         "fecha_de_publicacion_del": "2018-09-07T23:13:02.000Z",
         "fecha_de_recepcion_de": "2018-10-01T15:00:00.000Z",
+        "estado_del_procedimiento": "Adjudicado",
         "fecha_de_adjudicacion": "2018-11-06T14:01:00.000Z",
         "id_adjudicacion": "CO1.PCCNTR.646415",
         "valor_total_adjudicacion": 251529229,
@@ -36,14 +37,31 @@ fn adapts_a_base_secop_process_to_an_ocds_release() {
     assert_eq!(release.tag, vec!["planning", "tender", "award"]);
     assert_eq!(release.tender.id, "CO1.REQ.530647");
     assert_eq!(release.tender.procurement_method.as_deref(), Some("open"));
+    assert_eq!(release.tender.status.as_deref(), Some("complete"));
+    assert_eq!(
+        release
+            .tender
+            .tender_period
+            .as_ref()
+            .unwrap()
+            .start_date
+            .as_deref(),
+        Some("2018-09-07T23:13:02.000Z")
+    );
     assert_eq!(
         release.tender.procurement_method_rationale.as_deref(),
         Some("Servicios profesionales de ingeniería")
     );
     assert_eq!(release.tender.value.as_ref().unwrap().amount, 251701850.0);
     assert_eq!(
-        release.tender.tender_period.as_ref().unwrap().end_date,
-        "2018-10-01T15:00:00.000Z"
+        release
+            .tender
+            .tender_period
+            .as_ref()
+            .unwrap()
+            .end_date
+            .as_deref(),
+        Some("2018-10-01T15:00:00.000Z")
     );
     assert_eq!(
         release.tender.documents[0].id,
@@ -51,6 +69,15 @@ fn adapts_a_base_secop_process_to_an_ocds_release() {
     );
     assert_eq!(release.tender.documents[0].document_type, "tenderNotice");
     assert_eq!(release.awards[0].id, "CO1.PCCNTR.646415");
+    assert_eq!(release.awards[0].status.as_deref(), Some("active"));
+    assert_eq!(release.awards[0].items[0].id, "81101500");
+    let serialized = serde_json::to_value(&release).expect("release should serialize");
+    assert_eq!(serialized["tender"]["status"], "complete");
+    assert_eq!(
+        serialized["tender"]["tenderPeriod"]["startDate"],
+        "2018-09-07T23:13:02.000Z"
+    );
+    assert_eq!(serialized["awards"][0]["items"][0]["id"], "81101500");
     assert_eq!(
         release.awards[0].value.as_ref().unwrap().amount,
         251529229.0

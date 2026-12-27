@@ -1,7 +1,7 @@
 use crate::ProcessImport;
 use crate::ports::{
     AmendmentSource, BidSource, ContractSource, DocumentSource, ExecutionSource, ImportReceipt,
-    ImportRepository, PaaSource, ProcessSource, StorageError, TendererSource,
+    ImportRepository, PaaSource, PaymentSource, ProcessSource, StorageError, TendererSource,
 };
 use thiserror::Error;
 
@@ -69,6 +69,7 @@ where
         + TendererSource
         + AmendmentSource
         + ExecutionSource
+        + PaymentSource
         + PaaSource
         + DocumentSource
         + Sync,
@@ -100,6 +101,7 @@ where
         + TendererSource
         + AmendmentSource
         + ExecutionSource
+        + PaymentSource
         + PaaSource
         + DocumentSource
         + Sync,
@@ -127,6 +129,7 @@ where
         + TendererSource
         + AmendmentSource
         + ExecutionSource
+        + PaymentSource
         + PaaSource
         + DocumentSource
         + Sync,
@@ -182,6 +185,7 @@ mod tests {
             imported_rows: 0,
             quality_reports: Vec::new(),
             quarantine: Vec::new(),
+            relation_errors: Vec::new(),
             raw: RawImportData {
                 processes: Vec::new(),
                 relations: ProcessRelations::default(),

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use cli::args::{parse_import_by_code_options, parse_import_options, parse_limit};
+use cli::args::{
+    parse_import_by_code_options, parse_import_options, parse_limit, parse_population_options,
+};
 
 #[test]
 fn parses_a_limited_fetch_command() {
@@ -16,6 +18,37 @@ fn rejects_zero_limit() {
         .expect_err("zero should be rejected");
 
     assert!(error.to_string().contains("between 1 and 50000"));
+}
+
+#[test]
+fn parses_population_manifest_and_report_options() {
+    let options = parse_population_options(
+        vec![
+            "--manifest".to_owned(),
+            "data/reference-population/reference.json".to_owned(),
+            "--report".to_owned(),
+            "tmp/population-receipt.json".to_owned(),
+        ]
+        .into_iter(),
+    )
+    .expect("valid population options should be accepted");
+
+    assert_eq!(
+        options.manifest,
+        PathBuf::from("data/reference-population/reference.json")
+    );
+    assert_eq!(
+        options.report,
+        Some(PathBuf::from("tmp/population-receipt.json"))
+    );
+}
+
+#[test]
+fn population_manifest_is_required() {
+    let error = parse_population_options(Vec::<String>::new().into_iter())
+        .expect_err("manifest should be required");
+
+    assert!(error.to_string().contains("--manifest is required"));
 }
 
 #[test]

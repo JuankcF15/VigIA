@@ -1,11 +1,14 @@
-use std::time::Instant;
+use std::{fs, path::Path, time::Instant};
 
 use anyhow::{Context, Result, bail};
 use application::{
-    PersistedImport, import_and_persist_page, import_and_persist_page_with_relations,
-    import_and_persist_process_by_code_with_relations, write_process_package,
+    PersistedImport, PopulationManifest, import_and_persist_page,
+    import_and_persist_page_with_relations, import_and_persist_process_by_code_with_relations,
+    import_evaluation_population, register_evaluation_population, write_process_package,
 };
-use cli::args::{parse_import_by_code_options, parse_import_options, parse_limit};
+use cli::args::{
+    parse_import_by_code_options, parse_import_options, parse_limit, parse_population_options,
+};
 use infrastructure::files::FilePackageWriter;
 use infrastructure::postgres::PostgresRepository;
 use infrastructure::secop_client::SocrataClient;
@@ -29,6 +32,8 @@ async fn run() -> Result<()> {
         "import-processes" | "import-processes-enriched" => import_processes(arguments, true).await,
         "import-processes-basic" => import_processes(arguments, false).await,
         "import-process-by-code" | "import-process" => import_process_by_code(arguments).await,
+        "register-evaluation-population" => register_evaluation_population_command(arguments).await,
+        "import-evaluation-population" => import_evaluation_population_command(arguments).await,
         _ => {
             print_usage();
             bail!("unknown or missing command")
@@ -80,6 +85,60 @@ async fn import_processes(arguments: impl Iterator<Item = String>, enriched: boo
     .context("failed to import and persist OCDS process package")?;
 
     write_import_outputs(persisted, options.output)
+}
+
+async fn register_evaluation_population_command(
+    arguments: impl Iterator<Item = String>,
+) -> Result<()> {
+    let options = parse_population_options(arguments)?;
+    let manifest = read_population_manifest(&options.manifest)?;
+    let repository = PostgresRepository::from_env()
+        .await
+        .context("failed to connect to PostgreSQL; set DATABASE_URL")?;
+    let registered = register_evaluation_population(&repository, manifest)
+        .await
+        .context("failed to register evaluation population")?;
+    emit_json_report(serde_json::to_string_pretty(&registered)?, options.report)
+}
+
+async fn import_evaluation_population_command(
+    arguments: impl Iterator<Item = String>,
+) -> Result<()> {
+    let options = parse_population_options(arguments)?;
+    let manifest = read_population_manifest(&options.manifest)?;
+    let config = SocrataConfig::from_env().context("failed to load Socrata configuration")?;
+    let client = SocrataClient::new(config).context("failed to create Socrata client")?;
+    let repository = PostgresRepository::from_env()
+        .await
+        .context("failed to connect to PostgreSQL; set DATABASE_URL")?;
+    let receipt = import_evaluation_population(&client, &repository, &repository, manifest)
+        .await
+        .context("failed to import evaluation population")?;
+    emit_json_report(serde_json::to_string_pretty(&receipt)?, options.report)
+}
+
+fn read_population_manifest(path: &Path) -> Result<PopulationManifest> {
+    let content = fs::read_to_string(path)
+        .with_context(|| format!("failed to read population manifest {}", path.display()))?;
+    serde_json::from_str(&content)
+        .with_context(|| format!("invalid population manifest JSON {}", path.display()))
+}
+
+fn emit_json_report(content: String, report: Option<std::path::PathBuf>) -> Result<()> {
+    if let Some(path) = report {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent).with_context(|| {
+                format!("failed to create report directory {}", parent.display())
+            })?;
+        }
+        fs::write(&path, format!("{content}\n"))
+            .with_context(|| format!("failed to write report {}", path.display()))?;
+    }
+    println!("{content}");
+    Ok(())
 }
 
 async fn import_process_by_code(arguments: impl Iterator<Item = String>) -> Result<()> {
@@ -160,4 +219,6 @@ fn print_usage() {
     eprintln!("       import-processes-basic [--offset N] [--limit N] [--output PATH]");
     eprintln!("       import-process-by-code --code CO1.REQ.ID [--output PATH]");
     eprintln!("       import-process --code CO1.REQ.ID [--output PATH]");
+    eprintln!("       register-evaluation-population --manifest PATH [--report PATH]");
+    eprintln!("       import-evaluation-population --manifest PATH [--report PATH]");
 }

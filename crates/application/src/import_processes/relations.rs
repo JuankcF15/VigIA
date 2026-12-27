@@ -6,7 +6,7 @@ use domain::{RawSecopDocument, RawSecopProcess};
 
 use crate::ports::{
     AmendmentSource, BidSource, ContractSource, DocumentSource, ExecutionSource, PaaSource,
-    ProcessSource, TendererSource,
+    PaymentSource, ProcessSource, TendererSource,
 };
 
 use super::types::{ImportTimings, ProcessImport, elapsed_us};
@@ -21,6 +21,7 @@ pub async fn import_process_rows_with_relations<
         + TendererSource
         + AmendmentSource
         + ExecutionSource
+        + PaymentSource
         + PaaSource
         + DocumentSource
         + Sync,
@@ -66,10 +67,14 @@ pub async fn import_process_rows_with_relations<
     timings.bids_fetch_us = elapsed_us(fetch_started);
 
     let fetch_started = Instant::now();
-    let paa = PaaSource::fetch_for_process_contexts(source, &rows)
-        .await
-        .map_err(|error| anyhow::anyhow!(error))
-        .context("failed to fetch related SECOP PAA items")?;
+    let mut relation_errors = Vec::new();
+    let paa = match PaaSource::fetch_for_process_contexts(source, &rows).await {
+        Ok(paa) => paa,
+        Err(error) => {
+            relation_errors.push(format!("PAA relation fetch failed: {error}"));
+            Vec::new()
+        }
+    };
     timings.paa_fetch_us = elapsed_us(fetch_started);
 
     let fetch_started = Instant::now();
@@ -91,6 +96,11 @@ pub async fn import_process_rows_with_relations<
         .map_err(|error| anyhow::anyhow!(error))
         .context("failed to fetch related SECOP execution rows")?;
     timings.execution_fetch_us = elapsed_us(fetch_started);
+
+    let payments = PaymentSource::fetch_for_contracts(source, &contract_ids)
+        .await
+        .map_err(|error| anyhow::anyhow!(error))
+        .context("failed to fetch related SECOP payments")?;
 
     let fetch_started = Instant::now();
     let tenderers = TendererSource::fetch_for_processes(source, &process_ids)
@@ -130,11 +140,13 @@ pub async fn import_process_rows_with_relations<
             contracts,
             amendments,
             executions,
+            payments,
             paa,
             related_processes,
             documents: deduplicate_documents(documents),
         },
     )?;
+    import.relation_errors = relation_errors;
     import.timings.related_processes_fetch_us = timings.related_processes_fetch_us;
     import.timings.bids_fetch_us = timings.bids_fetch_us;
     import.timings.paa_fetch_us = timings.paa_fetch_us;

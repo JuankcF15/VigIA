@@ -11,6 +11,7 @@ use super::documents::{DocumentStage, build_document, classify_document, related
 use super::helpers::first_text;
 use super::milestones::{build_contract_milestones, build_contract_period, build_milestone};
 use super::normalization::{clean, normalize_optional_date, secop_value};
+use super::payments::build_transactions;
 
 type ContractSupplier = (String, String, String, String);
 
@@ -27,10 +28,12 @@ fn resolve_contract_award_id(
         if !release.awards.iter().any(|award| award.id == id) {
             release.awards.push(OcdsAward {
                 id: id.clone(),
+                status: Some("active".to_owned()),
                 description: None,
                 value: None,
                 date: None,
                 suppliers: Vec::new(),
+                items: Vec::new(),
                 documents: Vec::new(),
             });
         }
@@ -56,6 +59,25 @@ fn contract_supplier(contract: &RawSecopContract) -> Option<ContractSupplier> {
         scheme.to_owned(),
         identifier,
     ))
+}
+
+fn contract_status(status: Option<&str>) -> Option<String> {
+    let status = status?.trim().to_lowercase();
+    if status.contains("cancel") {
+        Some("cancelled".to_owned())
+    } else if status.contains("pend") {
+        Some("pending".to_owned())
+    } else if status.contains("liquid")
+        || status.contains("termin")
+        || status.contains("finaliz")
+        || status.contains("complet")
+    {
+        Some("complete".to_owned())
+    } else if status.contains("ejec") || status.contains("activ") || status.contains("suspend") {
+        Some("active".to_owned())
+    } else {
+        None
+    }
 }
 
 fn add_supplier_party(release: &mut OcdsRelease, supplier: &ContractSupplier) {
@@ -171,9 +193,11 @@ pub(super) fn enrich_contracts(
 
         let date_signed = normalize_optional_date(raw_contract.fecha_de_firma.as_deref())?;
         let contract_milestones = build_contract_milestones(date_signed.as_deref());
+        let transactions = build_transactions(raw_contract, &relations.payments)?;
 
         release.contracts.push(OcdsContract {
             id: contract_id.to_owned(),
+            status: contract_status(raw_contract.estado_contrato.as_deref()),
             award_id,
             date_signed,
             period: build_contract_period(raw_contract)?,
@@ -181,11 +205,14 @@ pub(super) fn enrich_contracts(
             milestones: contract_milestones,
             amendments,
             documents,
-            implementation: (!milestones.is_empty() || !implementation_documents.is_empty())
-                .then_some(OcdsImplementation {
-                    milestones,
-                    documents: implementation_documents,
-                }),
+            implementation: (!milestones.is_empty()
+                || !implementation_documents.is_empty()
+                || !transactions.is_empty())
+            .then_some(OcdsImplementation {
+                milestones,
+                documents: implementation_documents,
+                transactions,
+            }),
         });
     }
 

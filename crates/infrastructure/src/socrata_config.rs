@@ -9,6 +9,7 @@ const DEFAULT_TENDERERS_DATASET_ID: &str = "hgi6-6wh3";
 const DEFAULT_AMENDMENTS_DATASET_ID: &str = "cb9c-h8sn";
 const DEFAULT_MODIFICATIONS_DATASET_ID: &str = "u8cx-r425";
 const DEFAULT_EXECUTION_DATASET_ID: &str = "mfmm-jqmq";
+const DEFAULT_PAYMENTS_DATASET_ID: &str = "uymx-8p3j";
 const DEFAULT_PAA_DATASET_ID: &str = "9sue-ezhx";
 const DEFAULT_SANCTIONS_DATASET_ID: &str = "it5q-hg94";
 const DEFAULT_INTEGRATED_DATASET_ID: &str = "rpmr-utcd";
@@ -46,6 +47,7 @@ pub struct SocrataConfig {
     amendments_dataset_id: String,
     modifications_dataset_id: String,
     execution_dataset_id: String,
+    payments_dataset_id: String,
     paa_dataset_id: String,
     sanctions_dataset_id: String,
     integrated_dataset_id: String,
@@ -68,6 +70,7 @@ impl fmt::Debug for SocrataConfig {
             .field("amendments_dataset_id", &self.amendments_dataset_id)
             .field("modifications_dataset_id", &self.modifications_dataset_id)
             .field("execution_dataset_id", &self.execution_dataset_id)
+            .field("payments_dataset_id", &self.payments_dataset_id)
             .field("paa_dataset_id", &self.paa_dataset_id)
             .field("sanctions_dataset_id", &self.sanctions_dataset_id)
             .field("integrated_dataset_id", &self.integrated_dataset_id)
@@ -95,6 +98,7 @@ impl SocrataConfig {
         let amendments_dataset_id = std::env::var("SECOP_AMENDMENTS_DATASET_ID").ok();
         let modifications_dataset_id = std::env::var("SECOP_MODIFICATIONS_DATASET_ID").ok();
         let execution_dataset_id = std::env::var("SECOP_EXECUTION_DATASET_ID").ok();
+        let payments_dataset_id = std::env::var("SECOP_PAYMENTS_DATASET_ID").ok();
         let paa_dataset_id = std::env::var("SECOP_PAA_DATASET_ID").ok();
         let sanctions_dataset_id = std::env::var("SECOP_SANCTIONS_DATASET_ID").ok();
         let integrated_dataset_id = std::env::var("SECOP_INTEGRATED_DATASET_ID").ok();
@@ -116,6 +120,7 @@ impl SocrataConfig {
             documents_dataset_ids.as_deref(),
             bids_dataset_ids.as_deref(),
             execution_dataset_id.as_deref(),
+            payments_dataset_id.as_deref(),
             paa_dataset_id.as_deref(),
             sanctions_dataset_id.as_deref(),
             integrated_dataset_id.as_deref(),
@@ -200,6 +205,7 @@ impl SocrataConfig {
             None,
             None,
             None,
+            None,
         )
     }
 
@@ -216,6 +222,7 @@ impl SocrataConfig {
         documents_dataset_ids: Option<&str>,
         bids_dataset_ids: Option<&str>,
         execution_dataset_id: Option<&str>,
+        payments_dataset_id: Option<&str>,
         paa_dataset_id: Option<&str>,
         sanctions_dataset_id: Option<&str>,
         integrated_dataset_id: Option<&str>,
@@ -253,6 +260,11 @@ impl SocrataConfig {
             execution_dataset_id,
             DEFAULT_EXECUTION_DATASET_ID,
             "SECOP_EXECUTION_DATASET_ID",
+        )?;
+        let payments_dataset_id = optional_value(
+            payments_dataset_id,
+            DEFAULT_PAYMENTS_DATASET_ID,
+            "SECOP_PAYMENTS_DATASET_ID",
         )?;
         let paa_dataset_id = optional_value(
             paa_dataset_id,
@@ -296,6 +308,7 @@ impl SocrataConfig {
             amendments_dataset_id,
             modifications_dataset_id,
             execution_dataset_id,
+            payments_dataset_id,
             paa_dataset_id,
             sanctions_dataset_id,
             integrated_dataset_id,
@@ -342,6 +355,10 @@ impl SocrataConfig {
 
     pub fn execution_dataset_id(&self) -> &str {
         &self.execution_dataset_id
+    }
+
+    pub fn payments_dataset_id(&self) -> &str {
+        &self.payments_dataset_id
     }
 
     pub fn paa_dataset_id(&self) -> &str {

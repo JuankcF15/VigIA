@@ -45,6 +45,7 @@ pub struct ProcessImport {
     pub imported_rows: usize,
     pub quality_reports: Vec<QualityReport>,
     pub quarantine: Vec<QualityRecord>,
+    pub relation_errors: Vec<String>,
     pub raw: RawImportData,
     pub timings: ImportTimings,
 }

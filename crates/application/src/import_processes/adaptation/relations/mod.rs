@@ -5,11 +5,12 @@ mod documents;
 mod helpers;
 mod milestones;
 mod normalization;
+mod payments;
 mod planning;
 
 use domain::{
     OcdsRelease, RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument,
-    RawSecopExecution, RawSecopPaa, RawSecopProcess, RawSecopTenderer,
+    RawSecopExecution, RawSecopPaa, RawSecopPayment, RawSecopProcess, RawSecopTenderer,
 };
 
 use crate::adapt_process::{AdapterError, adapt_process};
@@ -21,6 +22,7 @@ pub struct ProcessRelations {
     pub contracts: Vec<RawSecopContract>,
     pub amendments: Vec<RawSecopAmendment>,
     pub executions: Vec<RawSecopExecution>,
+    pub payments: Vec<RawSecopPayment>,
     pub paa: Vec<RawSecopPaa>,
     pub related_processes: Vec<RawSecopProcess>,
     pub documents: Vec<RawSecopDocument>,

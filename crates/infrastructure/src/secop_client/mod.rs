@@ -22,6 +22,7 @@ const BIDS_ORDER: &str = "identificador_de_la_oferta";
 const AMENDMENTS_ORDER: &str = "fecharegistro";
 const DOCUMENTS_ORDER: &str = "id_documento";
 const EXECUTION_ORDER: &str = "fechacreacion";
+const PAYMENTS_ORDER: &str = "id_de_pago";
 const PAA_ORDER: &str = "identificador_unico";
 
 #[derive(Debug, Error)]

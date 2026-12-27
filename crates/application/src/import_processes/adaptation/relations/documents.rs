@@ -39,6 +39,7 @@ pub(super) fn attach_process_documents(
                     release.contracts[0].implementation = Some(OcdsImplementation {
                         milestones: Vec::new(),
                         documents: vec![document],
+                        transactions: Vec::new(),
                     });
                 }
             }

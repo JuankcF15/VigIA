@@ -89,6 +89,7 @@ pub fn build_process_package_with_relations(
         imported_rows,
         quality_reports,
         quarantine,
+        relation_errors: Vec::new(),
         raw: RawImportData {
             processes: rows.to_vec(),
             relations: relations.clone(),

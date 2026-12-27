@@ -22,6 +22,7 @@ Este directorio contiene decisiones importantes que afectan el diseño, la metod
 | [ADR-007](ADR-007-formato-ocds-y-evidencia-documental.md) | Formato OCDS v0.1 y evidencia documental separada | Aceptada para prototipo |
 | [ADR-008](ADR-008-evaluacion-ocdskit.md) | Uso selectivo de OCDS Kit fuera del runtime Rust | Aceptada para prototipo |
 | [ADR-009](ADR-009-validacion-con-lib-cove-ocds.md) | Validación OCDS con lib-cove-ocds | Aceptada para CI; producción pendiente |
+| [ADR-010](ADR-010-politicas-configurables-de-calidad.md) | Políticas configurables de calidad para datos incompletos | Propuesta para implementación futura |
 
 ## Relación con arquitectura
 

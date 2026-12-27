@@ -58,6 +58,7 @@ fn indicator_result_preserves_explainability_fields() {
         tender: domain::OcdsTender {
             id: "PROC-1".to_owned(),
             title: "Proceso".to_owned(),
+            status: None,
             description: None,
             procuring_entity: domain::OcdsBuyer {
                 id: "CO-NIT-1".to_owned(),

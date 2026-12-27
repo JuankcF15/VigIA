@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use domain::{
     OcdsPackage, RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument,
-    RawSecopExecution, RawSecopPaa, RawSecopProcess, RawSecopTenderer,
+    RawSecopExecution, RawSecopPaa, RawSecopPayment, RawSecopProcess, RawSecopTenderer,
 };
 use thiserror::Error;
 
@@ -74,6 +74,14 @@ pub trait ExecutionSource {
         &self,
         contract_ids: &[String],
     ) -> Result<Vec<RawSecopExecution>, SourceError>;
+}
+
+#[async_trait]
+pub trait PaymentSource {
+    async fn fetch_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopPayment>, SourceError>;
 }
 
 #[async_trait]
@@ -190,7 +198,7 @@ pub trait ImportRepository: Send + Sync {
 
 #[async_trait]
 pub trait PopulationRepository: Send + Sync {
-    async fn upsert_population(
+    async fn register_population(
         &self,
         name: &str,
         version: &str,
@@ -198,9 +206,11 @@ pub trait PopulationRepository: Send + Sync {
         criteria: Value,
         valid_from: Option<&str>,
         valid_to: Option<&str>,
+        manifest_hash: &str,
+        metadata: Value,
     ) -> Result<i64, StorageError>;
 
-    async fn upsert_population_member(
+    async fn register_population_member(
         &self,
         population_id: i64,
         process_id: &str,
@@ -209,6 +219,14 @@ pub trait PopulationRepository: Send + Sync {
         modality_normalized: Option<&str>,
         subtype: Option<&str>,
         publication_date: Option<&str>,
+        metadata: Value,
+    ) -> Result<(), StorageError>;
+
+    async fn update_population_member_import_status(
+        &self,
+        population_id: i64,
+        process_id: &str,
+        import_status: &str,
         quality_status: Option<&str>,
         reason: Option<&str>,
         metadata: Value,

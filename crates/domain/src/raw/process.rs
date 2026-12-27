@@ -40,6 +40,8 @@ pub struct RawSecopProcess {
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub modalidad_de_la_contratacion: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
+    pub estado_del_procedimiento: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub justificacion_modalidad_de: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_text")]
     pub justificacion_de_la_modalidad: Option<String>,

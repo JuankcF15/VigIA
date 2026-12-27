@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use domain::{
     RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument, RawSecopExecution,
-    RawSecopPaa, RawSecopProcess, RawSecopTenderer,
+    RawSecopPaa, RawSecopPayment, RawSecopProcess, RawSecopTenderer,
 };
 
 use super::dedup::{deduplicate_amendments, deduplicate_bids, deduplicate_documents};
@@ -12,7 +12,7 @@ use super::transport::{
 };
 use super::{
     AMENDMENTS_ORDER, BIDS_ORDER, CONTRACTS_ORDER, DOCUMENTS_ORDER, MAX_RELATED_IDS_PER_QUERY,
-    PAA_ORDER, PROCESSES_ORDER, SocrataClient, SocrataClientError, TENDERERS_ORDER,
+    PAA_ORDER, PAYMENTS_ORDER, PROCESSES_ORDER, SocrataClient, SocrataClientError, TENDERERS_ORDER,
 };
 
 impl SocrataClient {
@@ -146,6 +146,20 @@ impl SocrataClient {
             self.config.execution_dataset_id(),
             "identificadorcontrato",
             super::EXECUTION_ORDER,
+            contract_ids,
+        )
+        .await
+    }
+
+    pub async fn fetch_payments_for_contracts(
+        &self,
+        contract_ids: &[String],
+    ) -> Result<Vec<RawSecopPayment>, SocrataClientError> {
+        fetch_related_rows(
+            self,
+            self.config.payments_dataset_id(),
+            "id_del_contrato",
+            PAYMENTS_ORDER,
             contract_ids,
         )
         .await

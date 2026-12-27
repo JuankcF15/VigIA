@@ -73,6 +73,7 @@ fn enriches_tenderers_contract_amendments_and_documents() {
                 id_contrato: Some("C-1".to_owned()),
                 proceso_de_compra: Some("P-1".to_owned()),
                 fecha_de_firma: Some("2024-02-01".to_owned()),
+                estado_contrato: Some("En ejecución".to_owned()),
                 fecha_de_inicio_del_contrato: Some("2024-02-02".to_owned()),
                 fecha_de_fin_del_contrato: Some("2024-12-31".to_owned()),
                 proveedor_adjudicado: Some("Proveedor Uno".to_owned()),
@@ -95,6 +96,7 @@ fn enriches_tenderers_contract_amendments_and_documents() {
                 fechadeentregareal: Some("2024-06-03".to_owned()),
                 ..Default::default()
             }],
+            payments: Vec::new(),
             paa: vec![RawSecopPaa {
                 identificador_unico: Some("PAA-1".to_owned()),
                 procesos_relacionados: Some("P-1".to_owned()),
@@ -160,6 +162,7 @@ fn enriches_tenderers_contract_amendments_and_documents() {
     assert_eq!(release.awards[0].id, "AWARD-1");
     assert_eq!(release.awards[0].suppliers[0].id, "CO-PROVIDER-900000001");
     assert_eq!(release.contracts[0].award_id, "AWARD-1");
+    assert_eq!(release.contracts[0].status.as_deref(), Some("active"));
     assert!(
         release.parties.iter().any(|party| {
             party.id == "CO-PROVIDER-900000001" && party.roles == vec!["supplier"]
@@ -234,6 +237,38 @@ fn enriches_tenderers_contract_amendments_and_documents() {
         "D-2"
     );
     assert_eq!(release.planning.as_ref().unwrap().documents[0].id, "D-1");
+}
+
+#[test]
+fn adds_bid_only_tenderers_to_parties() {
+    let release = adapt_process_with_relations(
+        &serde_json::from_value(json!({
+            "id_del_proceso": "P-BID-ONLY",
+            "id_del_portafolio": "PORT-BID-ONLY",
+            "entidad": "Entidad de prueba",
+            "nit_entidad": "900123456",
+            "nombre_del_procedimiento": "Compra con ofertas",
+            "fecha_de_publicacion_del": "2024-01-15"
+        }))
+        .expect("process should be valid"),
+        &ProcessRelations {
+            bids: vec![RawSecopBid {
+                id_del_proceso_de_compra: Some("PORT-BID-ONLY".to_owned()),
+                identificador_de_la_oferta: Some("BID-ONLY-1".to_owned()),
+                nombre_proveedor: Some("Proveedor de oferta".to_owned()),
+                nit_del_proveedor: Some("900000099".to_owned()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+    )
+    .expect("bid relation should be adapted");
+
+    assert!(release.parties.iter().any(|party| {
+        party.id == "CO-PROVIDER-900000099"
+            && party.name == "Proveedor de oferta"
+            && party.roles.iter().any(|role| role == "tenderer")
+    }));
 }
 
 #[test]

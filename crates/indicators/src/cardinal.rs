@@ -130,6 +130,7 @@ mod tests {
             tender: OcdsTender {
                 id: "PROC-1".to_owned(),
                 title: "Proceso".to_owned(),
+                status: None,
                 description: None,
                 procuring_entity: OcdsBuyer {
                     id: "CO-NIT-1".to_owned(),

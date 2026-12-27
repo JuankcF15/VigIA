@@ -5,6 +5,7 @@ mod execution;
 mod issue;
 mod normalization;
 mod paa;
+mod payments;
 mod process;
 mod relations;
 
@@ -68,6 +69,7 @@ impl QualityEngine {
             ),
             amendments::assess(&relations.amendments, &contract_ids),
             execution::assess(&relations.executions, &contract_ids),
+            payments::assess(relations),
             paa::assess(&relations.paa),
             relations::assess(&process_context, relations),
         ]

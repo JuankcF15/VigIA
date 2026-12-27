@@ -63,6 +63,8 @@ pub struct OcdsTender {
     pub id: String,
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(rename = "procuringEntity")]
     pub procuring_entity: OcdsBuyer,
@@ -101,8 +103,10 @@ pub struct OcdsTender {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsProcurementPeriod {
-    #[serde(rename = "endDate")]
-    pub end_date: String,
+    #[serde(rename = "startDate", skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<String>,
+    #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -199,6 +203,8 @@ pub struct OcdsDocument {
 pub struct OcdsAward {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<OcdsValue>,
@@ -206,6 +212,8 @@ pub struct OcdsAward {
     pub date: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub suppliers: Vec<OcdsSupplier>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<OcdsItem>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<OcdsDocument>,
 }
@@ -218,6 +226,8 @@ pub struct OcdsSupplier {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OcdsContract {
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
     #[serde(rename = "awardID")]
     pub award_id: String,
     #[serde(rename = "dateSigned", skip_serializing_if = "Option::is_none")]
@@ -242,6 +252,28 @@ pub struct OcdsImplementation {
     pub milestones: Vec<OcdsMilestone>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub documents: Vec<OcdsDocument>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub transactions: Vec<OcdsTransaction>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsTransaction {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    pub value: OcdsValue,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payer: Option<OcdsPartyReference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payee: Option<OcdsPartyReference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OcdsPartyReference {
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

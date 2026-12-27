@@ -83,9 +83,24 @@ pub(super) fn enrich_bids(
             continue;
         }
 
-        let tenderers = bid_tenderer(bid)
-            .map(|id| vec![OcdsSupplier { id }])
+        let bid_identity = bid_tenderer_identity(bid);
+        let tenderers = bid_identity
+            .as_ref()
+            .map(|(id, _, _, _)| vec![OcdsSupplier { id: id.clone() }])
             .unwrap_or_default();
+        if let Some(identity) = bid_identity.as_ref() {
+            add_bid_tenderer_party(release, identity);
+            if !release
+                .tender
+                .tenderers
+                .iter()
+                .any(|tenderer| tenderer.id == identity.0)
+            {
+                release.tender.tenderers.push(OcdsSupplier {
+                    id: identity.0.clone(),
+                });
+            }
+        }
         details.push(OcdsBid {
             id: id.to_owned(),
             submission_type: Some("bid".to_owned()),
@@ -110,6 +125,7 @@ pub(super) fn enrich_bids(
         value: details.len() as f64,
     }];
     if bidder_count > 0 {
+        release.tender.number_of_tenderers = Some(bidder_count as u64);
         statistics.push(OcdsBidStatistic {
             id: "bidders-count".to_owned(),
             measure: "bidders".to_owned(),
@@ -124,11 +140,43 @@ pub(super) fn enrich_bids(
     Ok(())
 }
 
-fn bid_tenderer(bid: &RawSecopBid) -> Option<String> {
-    let identifier = clean(bid.c_digo_proveedor.as_deref())
-        .or_else(|| clean(bid.nit_del_proveedor.as_deref()))
-        .or_else(|| clean(bid.nombre_proveedor.as_deref()))?;
-    Some(format!("CO-PROVIDER-{identifier}"))
+fn bid_tenderer_identity(bid: &RawSecopBid) -> Option<(String, String, String, String)> {
+    let (scheme, identifier) = if let Some(code) = clean(bid.c_digo_proveedor.as_deref()) {
+        ("SECOP".to_owned(), code.to_owned())
+    } else if let Some(nit) = clean(bid.nit_del_proveedor.as_deref()) {
+        ("CO-NIT".to_owned(), nit.to_owned())
+    } else {
+        let name = clean(bid.nombre_proveedor.as_deref())?;
+        ("SECOP-NAME".to_owned(), name.to_owned())
+    };
+    let name = clean(bid.nombre_proveedor.as_deref())
+        .unwrap_or(identifier.as_str())
+        .to_owned();
+    Some((
+        format!("CO-PROVIDER-{identifier}"),
+        name,
+        scheme,
+        identifier,
+    ))
+}
+
+fn add_bid_tenderer_party(release: &mut OcdsRelease, identity: &(String, String, String, String)) {
+    let (id, name, scheme, identifier) = identity;
+    if let Some(party) = release.parties.iter_mut().find(|party| party.id == *id) {
+        if !party.roles.iter().any(|role| role == "tenderer") {
+            party.roles.push("tenderer".to_owned());
+        }
+        return;
+    }
+    release.parties.push(OcdsParty {
+        id: id.clone(),
+        name: name.clone(),
+        identifier: OcdsIdentifier {
+            scheme: scheme.clone(),
+            id: identifier.clone(),
+        },
+        roles: vec!["tenderer".to_owned()],
+    });
 }
 
 fn tenderer_identity(tenderer: &RawSecopTenderer) -> Option<(String, String, String, String)> {

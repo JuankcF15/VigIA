@@ -15,6 +15,12 @@ pub struct ImportOptions {
     pub output: PathBuf,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct PopulationOptions {
+    pub manifest: PathBuf,
+    pub report: Option<PathBuf>,
+}
+
 pub fn parse_import_by_code_options(
     mut arguments: impl Iterator<Item = String>,
 ) -> Result<ImportByCodeOptions> {
@@ -45,6 +51,40 @@ pub fn parse_import_by_code_options(
 
     let code = code.context("--code is required")?;
     Ok(ImportByCodeOptions { code, output })
+}
+
+pub fn parse_population_options(
+    mut arguments: impl Iterator<Item = String>,
+) -> Result<PopulationOptions> {
+    let mut manifest = None;
+    let mut report = None;
+
+    while let Some(option) = arguments.next() {
+        match option.as_str() {
+            "--manifest" => {
+                let value = arguments
+                    .next()
+                    .context("--manifest requires a file path")?;
+                if value.trim().is_empty() {
+                    bail!("--manifest cannot be empty");
+                }
+                manifest = Some(PathBuf::from(value));
+            }
+            "--report" => {
+                let value = arguments.next().context("--report requires a file path")?;
+                if value.trim().is_empty() {
+                    bail!("--report cannot be empty");
+                }
+                report = Some(PathBuf::from(value));
+            }
+            _ => bail!("unexpected option: {option}"),
+        }
+    }
+
+    Ok(PopulationOptions {
+        manifest: manifest.context("--manifest is required")?,
+        report,
+    })
 }
 
 pub fn parse_import_options(mut arguments: impl Iterator<Item = String>) -> Result<ImportOptions> {

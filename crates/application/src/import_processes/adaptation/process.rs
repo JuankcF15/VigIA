@@ -99,6 +99,10 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
     let tender = OcdsTender {
         id: tender_id,
         title,
+        status: optional_text(&[input.estado_del_procedimiento.clone()])
+            .as_deref()
+            .and_then(tender_status)
+            .map(str::to_owned),
         description: optional_text(&[
             input.descripci_n_del_procedimiento.clone(),
             input.descripcion_del_procedimiento.clone(),
@@ -132,14 +136,19 @@ pub fn adapt_process(input: &RawSecopProcess) -> Result<OcdsRelease, AdapterErro
         .as_deref()
         .and_then(procurement_category)
         .map(str::to_owned),
-        tender_period: optional_text(&[
-            input.fecha_de_recepcion_de.clone(),
-            input.fecha_de_cierre.clone(),
-            input.fecha_limite_presentacion.clone(),
-        ])
-        .map(|date| normalize_date(&date, "fecha_de_recepcion_de"))
-        .transpose()?
-        .map(|end_date| OcdsProcurementPeriod { end_date }),
+        tender_period: {
+            let end_date = optional_text(&[
+                input.fecha_de_recepcion_de.clone(),
+                input.fecha_de_cierre.clone(),
+                input.fecha_limite_presentacion.clone(),
+            ])
+            .map(|date| normalize_date(&date, "fecha_de_recepcion_de"))
+            .transpose()?;
+            Some(OcdsProcurementPeriod {
+                start_date: Some(published_date.clone()),
+                end_date,
+            })
+        },
         milestones: build_tender_milestones(input)?,
         tenderers: Vec::new(),
         number_of_tenderers: input.number_of_tenderers.or(input.numero_de_oferentes),
@@ -210,6 +219,7 @@ fn build_award(
 
     Ok(vec![OcdsAward {
         id,
+        status: Some("active".to_owned()),
         description: optional_text(&[
             input.descripci_n_del_procedimiento.clone(),
             input.descripcion_del_procedimiento.clone(),
@@ -222,6 +232,7 @@ fn build_award(
         suppliers: provider_id
             .map(|id| vec![OcdsSupplier { id: id.to_owned() }])
             .unwrap_or_default(),
+        items: build_item(input),
         documents: Vec::new(),
     }])
 }
@@ -297,6 +308,34 @@ fn cop_value(amount: f64) -> OcdsValue {
     OcdsValue {
         amount,
         currency: "COP".to_owned(),
+    }
+}
+
+fn tender_status(status: &str) -> Option<&str> {
+    let status = status.to_lowercase();
+    if status.contains("cancel") || status.contains("revoc") {
+        Some("cancelled")
+    } else if status.contains("desiert") || status.contains("no adjud") {
+        Some("unsuccessful")
+    } else if status.contains("borrador") {
+        Some("planned")
+    } else if status.contains("adjudic")
+        || status.contains("contrat")
+        || status.contains("termin")
+        || status.contains("liquid")
+        || status.contains("cerrad")
+    {
+        Some("complete")
+    } else if status.contains("public")
+        || status.contains("abiert")
+        || status.contains("evalu")
+        || status.contains("present")
+        || status.contains("activo")
+        || status.contains("seleccion")
+    {
+        Some("active")
+    } else {
+        None
     }
 }
 

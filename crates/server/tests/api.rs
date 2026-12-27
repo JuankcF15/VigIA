@@ -144,6 +144,15 @@ async fn import_endpoint_imports_one_process_by_id_with_relations() {
         .with_status(200)
         .with_body("[]")
         .create();
+    let payments_mock = server
+        .mock("GET", "/resource/uymx-8p3j.json")
+        .match_query(Matcher::UrlEncoded(
+            "$where".into(),
+            "id_del_contrato in ('C-1')".into(),
+        ))
+        .with_status(200)
+        .with_body("[]")
+        .create();
     let tenderers_mock = server
         .mock("GET", "/resource/tenderers.json")
         .match_query(Matcher::UrlEncoded(
@@ -230,6 +239,7 @@ async fn import_endpoint_imports_one_process_by_id_with_relations() {
     paa_mock.assert();
     contracts_mock.assert();
     execution_mock.assert();
+    payments_mock.assert();
     tenderers_mock.assert();
     amendments_mock.assert();
     modifications_mock.assert();

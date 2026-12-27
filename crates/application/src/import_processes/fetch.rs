@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use crate::ports::{
     AmendmentSource, BidSource, ContractSource, DocumentSource, ExecutionSource, PaaSource,
-    ProcessSource, TendererSource,
+    PaymentSource, ProcessSource, TendererSource,
 };
 
 use super::relations::import_process_rows_with_relations;
@@ -37,6 +37,7 @@ pub async fn import_process_page_with_relations<
         + TendererSource
         + AmendmentSource
         + ExecutionSource
+        + PaymentSource
         + PaaSource
         + DocumentSource
         + Sync,
@@ -67,6 +68,7 @@ pub async fn import_process_by_code_with_relations<
         + TendererSource
         + AmendmentSource
         + ExecutionSource
+        + PaymentSource
         + PaaSource
         + DocumentSource
         + Sync,
