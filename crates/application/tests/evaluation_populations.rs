@@ -112,20 +112,38 @@ struct RecordingImportRepository {
 
 #[async_trait]
 impl ImportRepository for RecordingImportRepository {
+    async fn create_import_batch(
+        &self,
+        _population_id: Option<i64>,
+        _command: &str,
+    ) -> Result<i64, StorageError> {
+        Ok(99)
+    }
+
     async fn persist_import(
         &self,
         import: &application::ProcessImport,
+        import_batch_id: i64,
     ) -> Result<ImportReceipt, StorageError> {
         let mut calls = self.calls.lock().unwrap();
         *calls += 1;
         Ok(ImportReceipt {
             import_id: *calls as i64,
+            import_batch_id,
             status: "completed".to_owned(),
             raw_records: import.raw.processes.len(),
             release_count: import.package.releases.len(),
             quality_report_count: import.quality_reports.len(),
             rejection_count: import.rejections.len(),
         })
+    }
+
+    async fn complete_import_batch(
+        &self,
+        _import_batch_id: i64,
+        _status: &str,
+    ) -> Result<(), StorageError> {
+        Ok(())
     }
 }
 

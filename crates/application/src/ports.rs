@@ -10,6 +10,7 @@ use domain::{
 };
 use thiserror::Error;
 
+use crate::analysis::{AnalysisDataset, AnalysisScope};
 use crate::import_processes::ProcessImport;
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -177,6 +178,14 @@ pub trait DocumentSource {
     ) -> Result<Vec<RawSecopDocument>, SourceError>;
 }
 
+#[async_trait]
+pub trait AnalysisDataSource: Send + Sync {
+    async fn load_analysis_dataset(
+        &self,
+        scope: &AnalysisScope,
+    ) -> Result<AnalysisDataset, StorageError>;
+}
+
 pub trait PackageWriter {
     fn write(&self, package: &OcdsPackage, path: &Path) -> Result<(), StorageError>;
 }
@@ -184,6 +193,7 @@ pub trait PackageWriter {
 #[derive(Debug, Clone, Serialize)]
 pub struct ImportReceipt {
     pub import_id: i64,
+    pub import_batch_id: i64,
     pub status: String,
     pub raw_records: usize,
     pub release_count: usize,
@@ -193,7 +203,23 @@ pub struct ImportReceipt {
 
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
-    async fn persist_import(&self, import: &ProcessImport) -> Result<ImportReceipt, StorageError>;
+    async fn create_import_batch(
+        &self,
+        population_id: Option<i64>,
+        command: &str,
+    ) -> Result<i64, StorageError>;
+
+    async fn persist_import(
+        &self,
+        import: &ProcessImport,
+        import_batch_id: i64,
+    ) -> Result<ImportReceipt, StorageError>;
+
+    async fn complete_import_batch(
+        &self,
+        import_batch_id: i64,
+        status: &str,
+    ) -> Result<(), StorageError>;
 }
 
 #[async_trait]
@@ -261,6 +287,7 @@ pub trait AnalysisRepository: Send + Sync {
         status: &str,
         parameters: Value,
         import_run_id: Option<i64>,
+        import_batch_id: Option<i64>,
         population_id: Option<i64>,
         data_snapshot_hash: Option<&str>,
         code_version: Option<&str>,

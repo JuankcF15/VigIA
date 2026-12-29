@@ -44,6 +44,23 @@ pub struct EvidenceCitation {
     pub path: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct IndicatorDefinition {
+    pub indicator_id: String,
+    pub version: String,
+    pub name: String,
+    pub origin: String,
+    pub ocp_reference: Option<String>,
+    pub priority: Option<String>,
+    pub scope: String,
+    pub unit: String,
+    pub stage: String,
+    pub formula: Option<String>,
+    pub data_requirements: Value,
+    pub dependencies: Value,
+    pub status: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EngineMetadata {
     pub id: String,

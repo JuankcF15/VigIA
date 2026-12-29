@@ -1,4 +1,5 @@
 mod ocds;
+mod population;
 mod raw;
 
 pub use ocds::{
@@ -8,6 +9,7 @@ pub use ocds::{
     OcdsPlanning, OcdsProcurementPeriod, OcdsPublisher, OcdsRelease, OcdsSupplier, OcdsTender,
     OcdsTransaction, OcdsValue,
 };
+pub use population::{EvaluationPopulation, PopulationMember};
 pub use raw::{
     RawSecopAmendment, RawSecopBid, RawSecopContract, RawSecopDocument, RawSecopExecution,
     RawSecopPaa, RawSecopPayment, RawSecopProcess, RawSecopTenderer, RawSecopUrl,

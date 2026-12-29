@@ -32,6 +32,8 @@ pub enum PopulationImportError {
     Manifest(#[from] PopulationManifestError),
     #[error("population registration failed: {0}")]
     Registration(#[from] PopulationRegistrationError),
+    #[error("population import batch failed: {0}")]
+    Batch(#[source] StorageError),
     #[error("failed to update member {process_id}: {source}")]
     MemberStatus {
         process_id: String,

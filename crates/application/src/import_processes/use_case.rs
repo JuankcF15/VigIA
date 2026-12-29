@@ -32,7 +32,25 @@ pub async fn persist_import<R: ImportRepository + ?Sized>(
     repository: &R,
     import: &ProcessImport,
 ) -> Result<ImportReceipt, StorageError> {
-    repository.persist_import(import).await
+    let import_batch_id = repository.create_import_batch(None, "secop-import").await?;
+    let receipt = persist_import_in_batch(repository, import, import_batch_id).await?;
+    let batch_status = if receipt.status == "persisted_with_quality_issues" {
+        "completed_with_issues"
+    } else {
+        "completed"
+    };
+    repository
+        .complete_import_batch(import_batch_id, batch_status)
+        .await?;
+    Ok(receipt)
+}
+
+pub async fn persist_import_in_batch<R: ImportRepository + ?Sized>(
+    repository: &R,
+    import: &ProcessImport,
+    import_batch_id: i64,
+) -> Result<ImportReceipt, StorageError> {
+    repository.persist_import(import, import_batch_id).await
 }
 
 /// Importa una página básica y la persiste.
@@ -144,6 +162,36 @@ where
     Ok(PersistedImport { import, receipt })
 }
 
+/// Importa un proceso y lo asocia a un batch ya creado, usado por la
+/// importación de poblaciones que genera varios import_runs.
+pub async fn import_and_persist_process_by_code_with_relations_in_batch<S, R>(
+    source: &S,
+    repository: &R,
+    code: &str,
+    import_batch_id: i64,
+) -> Result<PersistedImport, ImportPersistenceError>
+where
+    S: ProcessSource
+        + BidSource
+        + ContractSource
+        + TendererSource
+        + AmendmentSource
+        + ExecutionSource
+        + PaymentSource
+        + PaaSource
+        + DocumentSource
+        + Sync,
+    R: ImportRepository + ?Sized,
+{
+    let import = import_process_by_code_with_relations(source, code)
+        .await
+        .map_err(ImportPersistenceError::Import)?;
+    let receipt = persist_import_in_batch(repository, &import, import_batch_id)
+        .await
+        .map_err(ImportPersistenceError::Persistence)?;
+    Ok(PersistedImport { import, receipt })
+}
+
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
@@ -159,11 +207,28 @@ mod tests {
 
     #[async_trait]
     impl ImportRepository for RecordingRepository {
+        async fn create_import_batch(
+            &self,
+            _population_id: Option<i64>,
+            _command: &str,
+        ) -> Result<i64, StorageError> {
+            Ok(self.receipt.import_batch_id)
+        }
+
         async fn persist_import(
             &self,
             _import: &ProcessImport,
+            _import_batch_id: i64,
         ) -> Result<ImportReceipt, StorageError> {
             Ok(self.receipt.clone())
+        }
+
+        async fn complete_import_batch(
+            &self,
+            _import_batch_id: i64,
+            _status: &str,
+        ) -> Result<(), StorageError> {
+            Ok(())
         }
     }
 
@@ -198,6 +263,7 @@ mod tests {
     async fn delegates_persistence_to_the_repository_port() {
         let expected = ImportReceipt {
             import_id: 42,
+            import_batch_id: 7,
             status: "completed".to_owned(),
             raw_records: 1,
             release_count: 1,

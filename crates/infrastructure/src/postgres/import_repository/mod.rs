@@ -12,7 +12,33 @@ use self::relations::{persist_entity_links, persist_relations};
 
 #[async_trait]
 impl ImportRepository for PostgresRepository {
-    async fn persist_import(&self, import: &ProcessImport) -> Result<ImportReceipt, StorageError> {
+    async fn create_import_batch(
+        &self,
+        population_id: Option<i64>,
+        command: &str,
+    ) -> Result<i64, StorageError> {
+        let row = sqlx::query(
+            r#"
+            INSERT INTO import_batches (source, population_id, command, status)
+            VALUES ($1, $2, $3, 'started')
+            RETURNING id
+            "#,
+        )
+        .bind(SOURCE)
+        .bind(population_id)
+        .bind(command)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|error| StorageError::new(format!("failed to create import batch: {error}")))?;
+        row.try_get("id")
+            .map_err(|error| StorageError::new(format!("failed to read import batch id: {error}")))
+    }
+
+    async fn persist_import(
+        &self,
+        import: &ProcessImport,
+        import_batch_id: i64,
+    ) -> Result<ImportReceipt, StorageError> {
         let requested_process_id = import
             .raw
             .processes
@@ -23,10 +49,11 @@ impl ImportRepository for PostgresRepository {
         })?;
 
         let row = sqlx::query(
-            "INSERT INTO import_runs (source, requested_process_id, status, command, options) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            "INSERT INTO import_runs (source, requested_process_id, import_batch_id, status, command, options) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
         )
         .bind(SOURCE)
         .bind(requested_process_id)
+        .bind(import_batch_id)
         .bind("started")
         .bind("secop-import")
         .bind(serde_json::json!({}))
@@ -208,11 +235,33 @@ impl ImportRepository for PostgresRepository {
 
         Ok(ImportReceipt {
             import_id,
+            import_batch_id,
             status: status.to_owned(),
             raw_records,
             release_count: import.package.releases.len(),
             quality_report_count: import.quality_reports.len(),
             rejection_count: import.rejections.len(),
         })
+    }
+
+    async fn complete_import_batch(
+        &self,
+        import_batch_id: i64,
+        status: &str,
+    ) -> Result<(), StorageError> {
+        let result = sqlx::query(
+            "UPDATE import_batches SET status = $1, completed_at = NOW() WHERE id = $2",
+        )
+        .bind(status)
+        .bind(import_batch_id)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| StorageError::new(format!("failed to complete import batch: {error}")))?;
+        if result.rows_affected() != 1 {
+            return Err(StorageError::new(format!(
+                "import batch {import_batch_id} was not found"
+            )));
+        }
+        Ok(())
     }
 }

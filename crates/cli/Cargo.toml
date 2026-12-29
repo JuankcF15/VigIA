@@ -3,6 +3,10 @@ name = "cli"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = []
+cardinal = ["indicators/cardinal"]
+
 [[bin]]
 name = "cli"
 path = "src/main.rs"
@@ -10,6 +14,9 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 application = { path = "../application" }
+domain = { path = "../domain" }
+indicators = { path = "../indicators" }
 infrastructure = { path = "../infrastructure" }
 serde_json = "1"
+sha2 = "0.10"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

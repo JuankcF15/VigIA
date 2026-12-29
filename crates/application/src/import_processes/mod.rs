@@ -22,5 +22,6 @@ pub use types::{ImportTimings, ProcessImport, RawImportData, RejectedProcess};
 pub use use_case::{
     ImportPersistenceError, PersistedImport, import_and_persist_page,
     import_and_persist_page_with_relations, import_and_persist_process_by_code_with_relations,
-    import_and_persist_rows_with_relations, persist_import,
+    import_and_persist_process_by_code_with_relations_in_batch,
+    import_and_persist_rows_with_relations, persist_import, persist_import_in_batch,
 };

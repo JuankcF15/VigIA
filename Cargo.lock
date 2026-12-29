@@ -89,6 +89,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "domain",
+ "indicators",
  "serde",
  "serde_json",
  "sha2",
@@ -352,8 +353,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "application",
+ "domain",
+ "indicators",
  "infrastructure",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
@@ -2229,6 +2233,7 @@ dependencies = [
  "application",
  "axum",
  "domain",
+ "indicators",
  "infrastructure",
  "mockito",
  "serde",

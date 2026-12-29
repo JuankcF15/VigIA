@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::import_processes::import_and_persist_process_by_code_with_relations;
+use crate::import_processes::import_and_persist_process_by_code_with_relations_in_batch;
 use crate::ports::{
     AmendmentSource, BidSource, ContractSource, DocumentSource, ExecutionSource, ImportRepository,
     PaaSource, PaymentSource, PopulationRepository, ProcessSource, TendererSource,
@@ -36,6 +36,10 @@ where
     let registered = register_evaluation_population(population_repository, population.clone())
         .await
         .map_err(PopulationImportError::Registration)?;
+    let import_batch_id = import_repository
+        .create_import_batch(Some(registered.population_id), "population-import")
+        .await
+        .map_err(PopulationImportError::Batch)?;
 
     let mut members = population.members;
     members.sort_by(|left, right| left.process_id.cmp(&right.process_id));
@@ -57,10 +61,11 @@ where
                 source,
             })?;
 
-        let result = import_and_persist_process_by_code_with_relations(
+        let result = import_and_persist_process_by_code_with_relations_in_batch(
             source,
             import_repository,
             &member.process_id,
+            import_batch_id,
         )
         .await;
 
@@ -140,8 +145,26 @@ where
         });
     }
 
+    let batch_status = if statuses.iter().any(|item| {
+        matches!(
+            item.status,
+            PopulationImportStatus::Partial
+                | PopulationImportStatus::Failed
+                | PopulationImportStatus::Rejected
+        )
+    }) {
+        "completed_with_issues"
+    } else {
+        "completed"
+    };
+    import_repository
+        .complete_import_batch(import_batch_id, batch_status)
+        .await
+        .map_err(PopulationImportError::Batch)?;
+
     Ok(PopulationImportReceipt {
         population_id: registered.population_id,
+        import_batch_id,
         total_members: statuses.len(),
         imported_members: statuses
             .iter()

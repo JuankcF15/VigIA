@@ -74,6 +74,7 @@ impl AnalysisRepository for PostgresRepository {
         status: &str,
         parameters: Value,
         import_run_id: Option<i64>,
+        import_batch_id: Option<i64>,
         population_id: Option<i64>,
         data_snapshot_hash: Option<&str>,
         code_version: Option<&str>,
@@ -83,8 +84,8 @@ impl AnalysisRepository for PostgresRepository {
             r#"
             INSERT INTO analysis_runs
                 (source, ocid, release_id, engine, engine_version, status, parameters,
-                 import_run_id, population_id, data_snapshot_hash, code_version, configuration_hash)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                 import_run_id, import_batch_id, population_id, data_snapshot_hash, code_version, configuration_hash)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             RETURNING id
             "#,
         )
@@ -96,6 +97,7 @@ impl AnalysisRepository for PostgresRepository {
         .bind(status)
         .bind(parameters)
         .bind(import_run_id)
+        .bind(import_batch_id)
         .bind(population_id)
         .bind(data_snapshot_hash)
         .bind(code_version)
